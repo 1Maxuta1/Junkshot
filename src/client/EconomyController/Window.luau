@@ -21,6 +21,7 @@ local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Menus = require(script.Parent.Parent.UI.Menus)
 local Preview = require(script.Parent.Parent.UI.Preview)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local EdgeFit = require(script.Parent.Parent.UI.EdgeFit)
 
 export type Window = {
 	Root: Frame,
@@ -79,7 +80,7 @@ function Window.HudButton(name: string, text: string, color: Color3, size: UDim2
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.DisplayOrder = 4
-	local button = Window.SmallButton(gui, text, color, size, position, Vector2.new(1, 0))
+	local button = Window.SmallButton(EdgeFit.Holder(gui, 1), text, color, size, position, Vector2.new(1, 0))
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	return button
 end

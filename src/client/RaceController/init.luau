@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local RaceConfig = require(game:GetService("ReplicatedStorage").Shared.Config.RaceConfig)
 
 local Theme = require(script.Parent.UI.Theme)
+local NotifyController = require(script.Parent.NotifyController)
 
 local RaceController = {}
 
@@ -99,20 +100,20 @@ local function mount()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "JunkshotRace"
 	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- the bar sits at the very top
 	gui.DisplayOrder = 5
 
 	local bar = Instance.new("Frame")
 	bar.Name = "Bar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, 78) -- under the drive HUD
-	bar.Size = UDim2.new(0.5, 0, 0, 32)
+	bar.Position = UDim2.new(0.5, 0, 0, 12) -- level with the money pill
+	bar.Size = UDim2.new(0.44, 0, 0, 26)
 	bar.BackgroundColor3 = Theme.Colors.Ink
 	bar.BackgroundTransparency = 0.15
 	bar.Visible = false
 	Theme.Corner(bar, UDim.new(0, 12))
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(460, 34)
+	limit.MaxSize = Vector2.new(400, 28)
 	limit.Parent = bar
 	bar.Parent = gui
 	local label = Theme.Label({
@@ -217,6 +218,7 @@ local function mount()
 			end
 			setLights(0, LIGHT_OFF)
 		end
+		NotifyController.Reserve(if bar.Visible then 32 else 0)
 		task.wait(0.1)
 	end
 end

@@ -128,6 +128,16 @@ local function parseList(value: any): { Types.CarriedJunk }
 	return list
 end
 
+local function parseTimes(value: any): { number }
+	local list = {}
+	if type(value) == "string" and value ~= "" then
+		for _, text in string.split(value, ",") do
+			table.insert(list, tonumber(text) or 0)
+		end
+	end
+	return list
+end
+
 local function play(view: View, instance: Instance, info: TweenInfo, goal: { [string]: any })
 	local tween = TweenService:Create(instance, info, goal)
 	table.insert(view.Tweens, tween)
@@ -205,6 +215,10 @@ local function buildView(view: View): Widgets.View
 			Level = number("UpgradeLevel", 1),
 		},
 		MachineLevel = number("MachineLevel", 1),
+		Slots = number("Slots", 1),
+		SlotsUsed = number("SlotsUsed", 0),
+		CraftBusy = attr(view, "CraftBusy") == true,
+		ExtraJobs = parseTimes(attr(view, "ExtraJobs")),
 		Carried = CarryController.GetLocalCarried(),
 		Klunks = DataController.GetKlunks(),
 		BoostUntil = number("BoostUntil", 0),
@@ -255,13 +269,13 @@ local actions: Widgets.Actions = {
 	end,
 	BuyProduct = function(key: string)
 		local product = (MonetizationConfig.Products :: any)[key]
-		if product ~= nil and product.ProductId ~= 0 then
+		if product ~= nil and product.ProductId ~= 0 and MonetizationConfig.AllowedFor(localPlayer, product) then
 			MarketplaceService:PromptProductPurchase(localPlayer, product.ProductId)
 		end
 	end,
 	BuyPass = function(key: string)
 		local pass = (MonetizationConfig.GamePasses :: any)[key]
-		if pass ~= nil and pass.GamePassId ~= 0 then
+		if pass ~= nil and pass.GamePassId ~= 0 and MonetizationConfig.AllowedFor(localPlayer, pass) then
 			MarketplaceService:PromptGamePassPurchase(localPlayer, pass.GamePassId)
 		end
 	end,

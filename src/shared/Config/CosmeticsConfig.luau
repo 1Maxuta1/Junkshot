@@ -10,6 +10,8 @@
 	  ToolSkin    the look of the shovel. JUNKSHOT has no shovel TOOL yet, so the skin is shown
 	              as a shovel strapped to the back; when a shovel tool arrives it reuses this id.
 	  Title       a short title shown above the character's name
+	  Aura        a light trail behind the character
+	  Machine     a skin for the personal machine (Services/MachineLooks)
 
 	Add a cosmetic: one entry here (+ a model builder in Services/Cosmetics/CosmeticModels for
 	Backpack / Companion / ToolSkin). Grant it from a Game Pass (MonetizationConfig.Grant) or
@@ -59,9 +61,39 @@ local list: { Cosmetic } = {
 		TitleColor = Color3.fromRGB(140, 220, 255),
 		Exclusive = "Starter Pack",
 	},
+	{
+		Id = "companion_aurora_fox",
+		Category = "Companion",
+		DisplayName = "Aurora Fox",
+		Description = "A glowing arctic fox with a flowing tail and floating crystals.",
+		Model = "AuroraFox",
+		Exclusive = "Aurora Pass",
+	},
+	{
+		Id = "aura_northern_lights",
+		Category = "Aura",
+		DisplayName = "Northern Lights Trail",
+		Description = "Ribbons of aurora light stream behind you.",
+		Exclusive = "Aurora Pass",
+	},
+	{
+		Id = "machine_aurora",
+		Category = "Machine",
+		DisplayName = "Aurora Machine",
+		Description = "Night-sky paint and floating aurora ribbons for your machine.",
+		Exclusive = "Aurora Pass",
+	},
+	{
+		Id = "title_northern_light",
+		Category = "Title",
+		DisplayName = "Northern Light",
+		Description = "A shimmering title.",
+		TitleColor = Color3.fromRGB(120, 255, 205),
+		Exclusive = "Aurora Pass",
+	},
 }
 
-local Categories = { "Backpack", "Companion", "ToolSkin", "Title" }
+local Categories = { "Backpack", "Companion", "ToolSkin", "Title", "Aura", "Machine" }
 
 local byId: { [string]: Cosmetic } = {}
 for _, cosmetic in list do

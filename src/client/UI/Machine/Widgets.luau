@@ -25,6 +25,10 @@ export type View = {
 	Duration: number,
 	Output: { Types.CarriedJunk },
 	OutputCapacity: number,
+	Slots: number, -- jobs that can run at once
+	SlotsUsed: number,
+	CraftBusy: boolean, -- a craft / Wish Furnace is running
+	ExtraJobs: { number }, -- completion times of the jobs beside the main one
 	Upgrades: { Speed: number, Storage: number, Level: number },
 	MachineLevel: number,
 	Carried: { Types.CarriedJunk },
@@ -103,6 +107,8 @@ function Widgets.Button(props: {
 end
 
 export type ItemCard = {
+	Veil: Frame,
+	Badge: TextLabel,
 	Button: TextButton,
 	SetSelected: (selected: boolean) -> (),
 }
@@ -269,6 +275,8 @@ function Widgets.ItemCard(parent: Instance, itemId: string, layoutOrder: number,
 	cell.Root.Name = `Card{layoutOrder}`
 	return {
 		Button = cell.Root,
+		Veil = cell.Veil,
+		Badge = cell.Badge,
 		SetSelected = function(selected: boolean)
 			cell.Stroke.Color = if selected then Theme.Colors.Accent else color
 			cell.Stroke.Thickness = if selected then 5 else 2.5
@@ -277,17 +285,32 @@ function Widgets.ItemCard(parent: Instance, itemId: string, layoutOrder: number,
 end
 
 -- A horizontally wrapping grid for item cards.
-function Widgets.CardGrid(parent: Instance, name: string, size: UDim2, position: UDim2, cellScale: Vector2): Frame
-	local grid = Instance.new("Frame")
+-- It scrolls: with a big backpack there are more cards than fit.
+function Widgets.CardGrid(parent: Instance, name: string, size: UDim2, position: UDim2, cellScale: Vector2): ScrollingFrame
+	local grid = Instance.new("ScrollingFrame")
 	grid.Name = name
 	grid.Size = size
 	grid.Position = position
 	grid.BackgroundTransparency = 1
+	grid.BorderSizePixel = 0
+	grid.ScrollBarThickness = 5
+	grid.ScrollingDirection = Enum.ScrollingDirection.Y
+	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	grid.CanvasSize = UDim2.new()
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromScale(cellScale.X, cellScale.Y)
-	layout.CellPadding = UDim2.fromScale(0.02, 0.04)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
+	local padding = Instance.new("UIPadding") -- room for the selection outline
+	padding.PaddingLeft, padding.PaddingTop = UDim.new(0, 4), UDim.new(0, 4)
+	padding.Parent = grid
+	-- Cell sizes are parts of the visible area (not of the growing canvas), so in pixels.
+	local function fit()
+		local area = grid.AbsoluteSize
+		layout.CellSize = UDim2.fromOffset(math.floor(area.X * cellScale.X) - 4, math.floor(area.Y * cellScale.Y) - 4)
+		layout.CellPadding = UDim2.fromOffset(math.floor(area.X * 0.02), math.floor(area.Y * 0.04))
+	end
+	grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
 	grid.Parent = parent
 	return grid
 end

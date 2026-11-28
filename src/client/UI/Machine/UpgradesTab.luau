@@ -80,7 +80,7 @@ function UpgradesTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.
 	local icons: { [string]: { Viewport: ViewportFrame, Level: number } } = {}
 	for index, upgradeId in MachineConfig.UpgradeOrder do
 		local definition = (MachineConfig.Upgrades :: any)[upgradeId]
-		local entry = row(index, definition.DisplayName)
+		local entry = row(20 + index, definition.DisplayName) -- below the Robux rows
 		entry.Button.Activated:Connect(function()
 			actions.Upgrade(upgradeId)
 		end)
@@ -113,14 +113,17 @@ function UpgradesTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.
 		XAlignment = Enum.TextXAlignment.Left,
 		Parent = scroller,
 	})
-	robuxHeader.LayoutOrder = 50
+	robuxHeader.LayoutOrder = 0 -- Robux offers are always first
 
-	local order = 51
+	-- passes first (1..), then products (10..)
+	local offers: { { Frame: GuiObject, Entry: any } } = {} -- the Robux rows
+	local order = 10
 	for key, product in MonetizationConfig.Products do
 		if not product.ShowInMachine then
 			continue
 		end
 		local entry = row(order, product.DisplayName, Theme.Colors.Success)
+		table.insert(offers, { Frame = entry.Info.Parent :: GuiObject, Entry = product })
 		order += 1
 		local available = product.ProductId ~= 0
 		entry.Info.Text = `<b>{product.DisplayName}</b>\n{product.Description}`
@@ -132,11 +135,13 @@ function UpgradesTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.
 			end
 		end)
 	end
+	order = 1
 	for key, pass in MonetizationConfig.GamePasses do
 		if not pass.ShowInMachine then
 			continue
 		end
 		local entry = row(order, pass.DisplayName, Theme.Colors.Success)
+		table.insert(offers, { Frame = entry.Info.Parent :: GuiObject, Entry = pass })
 		order += 1
 		local available = pass.GamePassId ~= 0
 		entry.Info.Text = `<b>{pass.DisplayName}</b>\n{pass.Description}`
@@ -150,6 +155,9 @@ function UpgradesTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.
 	end
 
 	local function render(view: Widgets.View)
+		for _, offer in offers do
+			offer.Frame.Visible = MonetizationConfig.AllowedFor(game:GetService("Players").LocalPlayer, offer.Entry)
+		end
 		for upgradeId, entry in upgradeRows do
 			local definition = (MachineConfig.Upgrades :: any)[upgradeId]
 			local level = (view.Upgrades :: any)[upgradeId] :: number

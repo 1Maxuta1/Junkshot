@@ -56,6 +56,9 @@ local function priceText(kind: string, id: number, fallback: number?): string
 end
 
 local function promptPass(pass: any)
+	if not MonetizationConfig.AllowedFor(localPlayer, pass) then
+		return
+	end
 	if pass.GamePassId == 0 then
 		NotifyController.Show("Coming soon!", "Info")
 		return
@@ -68,6 +71,9 @@ local function promptPass(pass: any)
 end
 
 local function promptProduct(product: any)
+	if not MonetizationConfig.AllowedFor(localPlayer, product) then
+		return
+	end
 	if product.ProductId == 0 or product.Handler == nil then
 		NotifyController.Show("Coming soon!", "Info")
 		return
@@ -79,6 +85,11 @@ local function promptProduct(product: any)
 	MarketplaceService:PromptProductPurchase(localPlayer, product.ProductId)
 end
 
+-- For other windows that sell the same things (the Scrap Dealer).
+ShopController.PriceText = priceText
+ShopController.PromptPass = promptPass
+ShopController.PromptProduct = promptProduct
+
 local function mount()
 	local screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "JunkshotShop"
@@ -87,11 +98,14 @@ local function mount()
 	screenGui.DisplayOrder = 8
 
 	local open = Window.HudButton("JunkshotShopButton", "R$ SHOP", Theme.Colors.Success, UDim2.new(0, 66, 0, 38),
-		UDim2.new(1, -154, 0, 46))
+		UDim2.new(1, -180, 0, 46))
 	local window = Window.Mount(screenGui, "ShopWindow", "SHOP", TABS)
 
 	local function passCard(list: Instance, order: number, key: string): number
 		local pass = (MonetizationConfig.GamePasses :: any)[key]
+		if not MonetizationConfig.AllowedFor(localPlayer, pass) then
+			return order
+		end
 		local owned = localPlayer:GetAttribute(`Pass_{key}`) == true
 		local available = pass.GamePassId ~= 0
 		local head = Window.Row(list, order, pass.DisplayName, pass.Description, nil)
@@ -170,7 +184,9 @@ local function mount()
 		elseif tab == "BOOSTS" or tab == "KLUNKS" then
 			local products = {}
 			for _, product in MonetizationConfig.Products do
-				if product.Category == (if tab == "KLUNKS" then "Currency" else "Boosts") then
+				if product.Category == (if tab == "KLUNKS" then "Currency" else "Boosts")
+					and MonetizationConfig.AllowedFor(localPlayer, product)
+				then
 					table.insert(products, product)
 				end
 			end
@@ -202,7 +218,7 @@ local function mount()
 
 	-- The server decides ownership; redraw when it publishes something new.
 	localPlayer.AttributeChanged:Connect(function(name: string)
-		if string.sub(name, 1, 5) == "Pass_" or name == "CosmeticsOwned" or string.sub(name, 1, 9) == "Equipped_" then
+		if string.sub(name, 1, 5) == "Pass_" or name == "PaidRandomAllowed" or name == "CosmeticsOwned" or string.sub(name, 1, 9) == "Equipped_" then
 			render()
 			if string.sub(name, 1, 5) == "Pass_" and localPlayer:GetAttribute(name) == true then
 				NotifyController.Show("Thank you! Your purchase is ready.", "Success")

@@ -238,6 +238,7 @@ function Panel.Mount(screenGui: ScreenGui, actions: Widgets.Actions, durationFor
 	local lastView: Widgets.View? = nil
 	local trayKey = ""
 	local barTween: Tween? = nil
+	local chips: { { Label: TextLabel, Done: number } } = {} -- the other running jobs, in the tray row
 
 	for index, name in TAB_NAMES do
 		local frame = Instance.new("Frame")
@@ -303,6 +304,9 @@ function Panel.Mount(screenGui: ScreenGui, actions: Widgets.Actions, durationFor
 			barFill.Size = UDim2.fromScale(fraction, 1)
 			barTween = TweenService:Create(barFill, TweenInfo.new(1, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(nextFraction, 1) })
 			barTween:Play()
+			for _, chip in chips do
+				chip.Label.Text = `⏳ {Widgets.FormatTime(math.max(0, chip.Done - Workspace:GetServerTimeNow()))}`
+			end
 		else
 			timeLabel.Text = ""
 			barFill.Size = UDim2.fromScale(if view.State == "RewardReady" then 1 else 0, 1)
@@ -310,12 +314,15 @@ function Panel.Mount(screenGui: ScreenGui, actions: Widgets.Actions, durationFor
 	end
 
 	local function renderTray(view: Widgets.View)
-		local newKey = Widgets.Key(view.Output) .. "/" .. view.OutputCapacity
+		local newKey = Widgets.Key(view.Output) .. "/" .. view.OutputCapacity .. "/" .. table.concat(view.ExtraJobs, ";")
 		if newKey == trayKey then
 			return
 		end
 		trayKey = newKey
 		Widgets.Clear(tray)
+		table.clear(chips)
+		local shown = math.max(1, #view.Output + #view.ExtraJobs)
+		local width = math.min(0.26, 0.78 / shown) -- everything fits in one row
 		local header = Theme.Label({
 			Name = "Header",
 			Text = `TRAY {#view.Output}/{view.OutputCapacity}`,
@@ -327,7 +334,20 @@ function Panel.Mount(screenGui: ScreenGui, actions: Widgets.Actions, durationFor
 			Parent = tray,
 		})
 		header.LayoutOrder = 0
-		if #view.Output == 0 then
+		for index, done in view.ExtraJobs do
+			local chip = Theme.Label({
+				Name = `Job{index}`,
+				Text = `⏳ {Widgets.FormatTime(math.max(0, done - Workspace:GetServerTimeNow()))}`,
+				Size = UDim2.new(math.min(width, 0.16), 0, 0.8, 0),
+				Color = Theme.Colors.Ink,
+				MinTextSize = 10,
+				MaxTextSize = 16,
+				Parent = tray,
+			})
+			chip.LayoutOrder = 20 + index
+			table.insert(chips, { Label = chip, Done = done })
+		end
+		if #view.Output == 0 and #view.ExtraJobs == 0 then
 			local empty = Theme.Label({
 				Name = "Empty",
 				Text = "Finished items appear here and on your machine's tray",
@@ -347,9 +367,9 @@ function Panel.Mount(screenGui: ScreenGui, actions: Widgets.Actions, durationFor
 			local button = Widgets.Button({
 				Name = `Take{index}`,
 				Text = `TAKE {ItemConfig.GetDisplayName(entry.Id)}`,
-				Size = UDim2.new(0.26, 0, 0.85, 0),
+				Size = UDim2.new(width, 0, 0.85, 0),
 				Color = Rarities.GetColor(rarity),
-				MinSize = Vector2.new(90, 36),
+				MinSize = Vector2.new(60, 36),
 				Parent = tray,
 			})
 			button.LayoutOrder = index
@@ -364,7 +384,7 @@ function Panel.Mount(screenGui: ScreenGui, actions: Widgets.Actions, durationFor
 		lastView = view
 		title.Text = `MY MACHINE  ·  LV {view.MachineLevel}`
 		if view.State == "Processing" then
-			statusLabel.Text = view.JobLabel
+			statusLabel.Text = if view.Slots > 1 then `{view.JobLabel}  ·  {view.SlotsUsed}/{view.Slots}` else view.JobLabel
 		elseif view.State == "RewardReady" then
 			statusLabel.Text = "Done! Take your items from the tray"
 		else
@@ -372,6 +392,7 @@ function Panel.Mount(screenGui: ScreenGui, actions: Widgets.Actions, durationFor
 		end
 		speedButton.Visible = view.State == "Processing"
 		skipButton.Visible = speedButton.Visible
+			and MonetizationConfig.AllowedFor(game:GetService("Players").LocalPlayer, MonetizationConfig.Products.Skip1h)
 		local canClick = view.ClickLeft >= 1
 		speedLabel.Text = if canClick then `SPEED UP -1s\n{Widgets.FormatTime(view.ClickLeft)} left` else "CLICK\nLIMIT"
 		speedButton.BackgroundColor3 = if canClick then Theme.Colors.Ice else Theme.Colors.InkSoft

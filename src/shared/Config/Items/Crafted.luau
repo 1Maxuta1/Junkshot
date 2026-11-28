@@ -229,12 +229,39 @@ return {
 		part(Block, V(2.3, 0.25, 1.7), rgb(120, 85, 50), M.Wood, V(0, 0.8, 0)),
 		part(Block, V(0.4, 0.4, 0.1), rgb(200, 206, 214), M.Metal, V(0, 0.4, -0.82)),
 	}),
-	crafted("spring_launcher", "Spring Launcher", "Uncommon", "Crafted", "Deployable", "Deploy.Launcher", "Step on it. Fly.", {
-		part(Block, V(2.2, 0.3, 2.2), rgb(70, 76, 90), M.Metal),
-		part(Cylinder, V(0.3, 1.3, 1.3), rgb(235, 55, 130), M.Metal, V(0, 0.45, 0), UPRIGHT),
-		part(Cylinder, V(0.3, 1.3, 1.3), rgb(235, 55, 130), M.Metal, V(0, 0.85, 0), UPRIGHT),
-		part(Block, V(1.8, 0.25, 1.8), rgb(255, 150, 30), M.SmoothPlastic, V(0, 1.2, 0)),
-	}),
+	crafted("spring_launcher", "Spring Launcher", "Uncommon", "Crafted", "Deployable", "Deploy.Launcher", "Step on it. Fly.", (function()
+		-- A steel base with hazard stripes and bolts, a big coil spring and a bounce pad with an
+		-- arrow. GadgetController: Part4 is the pad; everything above the base moves with it.
+		-- Keep the order of the first four parts and keep base details at y <= 0.15.
+		local steel, dark, pink = rgb(70, 76, 90), rgb(30, 32, 40), rgb(235, 55, 130)
+		local orange, yellow, white = rgb(255, 150, 30), rgb(255, 210, 50), rgb(250, 250, 250)
+		local parts = {
+			part(Block, V(2.2, 0.3, 2.2), steel, M.DiamondPlate), -- base (root)
+			part(Cylinder, V(0.1, 1.5, 1.5), dark, M.Metal, V(0, 0.12, 0), UPRIGHT), -- spring seat
+			part(Cylinder, V(0.1, 0.5, 0.5), dark, M.Metal, V(0, 0.14, 0), UPRIGHT),
+			part(Block, V(1.8, 0.25, 1.8), orange, M.SmoothPlastic, V(0, 1.2, 0)), -- pad (Part4)
+		}
+		B.join(parts, B.helix(0.25, 1.03, 0.55, 3, 10, 0.2, pink, M.Metal))
+		for _, x in { -0.9, 0.9 } do
+			for _, z in { -0.9, 0.9 } do
+				table.insert(parts, part(Cylinder, V(0.1, 0.24, 0.24), rgb(200, 206, 214), M.Metal, V(x, 0.14, z), UPRIGHT)) -- bolts
+			end
+		end
+		for _, z in { -1.11, 1.11 } do -- hazard stripes on the front and back
+			for i = -2, 2 do
+				table.insert(parts, part(Block, V(0.18, 0.28, 0.02), if i % 2 == 0 then yellow else dark, M.SmoothPlastic, V(i * 0.38, 0, z), V(0, 0, 25)))
+			end
+		end
+		table.insert(parts, part(Cylinder, V(0.08, 1.45, 1.45), white, M.SmoothPlastic, V(0, 1.34, 0), UPRIGHT)) -- target
+		table.insert(parts, part(Cylinder, V(0.09, 1.15, 1.15), pink, M.SmoothPlastic, V(0, 1.35, 0), UPRIGHT))
+		table.insert(parts, part(Block, V(0.18, 0.04, 0.5), white, M.Neon, V(0, 1.41, 0.12))) -- arrow
+		table.insert(parts, part(Block, V(0.16, 0.04, 0.46), white, M.Neon, V(-0.13, 1.41, -0.22), V(0, -45, 0)))
+		table.insert(parts, part(Block, V(0.16, 0.04, 0.46), white, M.Neon, V(0.13, 1.41, -0.22), V(0, 45, 0)))
+		for _, x in { -0.9, 0.9 } do
+			table.insert(parts, part(Block, V(0.1, 0.14, 1.84), yellow, M.Neon, V(x, 1.2, 0))) -- glowing pad edges
+		end
+		return parts
+	end)()),
 	crafted("boombox_radio", "Boombox Radio", "Rare", "Crafted", "Deployable", "Deploy.Radio", "Place it and play some yard tunes.", (function()
 		-- An 80s boombox: two speakers with cones, a tape deck with reels, an EQ display, buttons
 		-- on top, a carry handle and a telescopic antenna.
@@ -375,11 +402,38 @@ return {
 		part(Block, V(0.8, 1, 0.7), rgb(60, 150, 255), M.Metal, V(0.9, -0.2, 0)),
 		part(Block, V(0.6, 0.5, 0.5), rgb(196, 206, 220), M.Metal, V(0.9, 0.6, 0)),
 	}),
-	crafted("crystal_beacon", "Crystal Beacon", "Epic", "Crafted", "Deployable", "Deploy.Beacon", "A beam of light everybody can see.", {
-		part(Cylinder, V(0.5, 2.2, 2.2), rgb(60, 50, 90), M.Metal, V(0, -0.9, 0), UPRIGHT),
-		part(Block, V(0.8, 2, 0.8), rgb(180, 130, 255), M.Neon, V(0, 0.4, 0), V(0, 45, 0)),
-		part(Block, V(0.4, 1, 0.4), rgb(140, 200, 255), M.Neon, V(0.6, -0.2, 0.2), V(0, 20, -20)),
-	}),
+	crafted("crystal_beacon", "Crystal Beacon", "Epic", "Crafted", "Deployable", "Deploy.Beacon", "A beam of light everybody can see.", (function()
+		-- A two-step metal pedestal with a glowing ring and rune stones, a big six-sided crystal
+		-- held by four gold claws, small crystals around it. GadgetController: Part2 carries the
+		-- light (the first slab of the big crystal).
+		local metal, metalDark, gold = rgb(60, 50, 90), rgb(40, 34, 62), rgb(240, 196, 80)
+		local violet, blue, pale = rgb(180, 130, 255), rgb(140, 200, 255), rgb(226, 206, 255)
+		local parts = {
+			part(Cylinder, V(0.3, 2.4, 2.4), metalDark, M.Metal, V(0, -1.0, 0), UPRIGHT), -- plinth (root)
+		}
+		B.join(parts, B.crystal(CFrame.new(0, 0.45, 0), 0.8, 1.7, violet, M.Neon)) -- Part2..Part5
+		table.insert(parts, part(Cylinder, V(0.3, 1.8, 1.8), metal, M.Metal, V(0, -0.72, 0), UPRIGHT))
+		table.insert(parts, part(Cylinder, V(0.06, 2.0, 2.0), blue, M.Neon, V(0, -0.83, 0), UPRIGHT)) -- ring
+		table.insert(parts, part(Cylinder, V(0.2, 1.1, 1.1), gold, M.Metal, V(0, -0.5, 0), UPRIGHT)) -- socket
+		for i = 0, 3 do
+			local turn = CFrame.Angles(0, i * math.pi / 2 + math.pi / 4, 0)
+			local function point(r: number, y: number): Vector3
+				return turn:PointToWorldSpace(V(r, y, 0))
+			end
+			B.join(parts, B.path({ point(0.55, -0.55), point(0.74, -0.1), point(0.5, 0.35) }, 0.14, gold, M.Metal)) -- claws
+			table.insert(parts, B.at(Block, V(0.14, 0.14, 0.14), pale, M.Neon, CFrame.new(point(0.46, 0.42)) * turn * CFrame.Angles(math.rad(45), 0, math.rad(45))))
+			table.insert(parts, B.at(Block, V(0.04, 0.16, 0.28), pale, M.Neon, turn * CFrame.new(1.2, -1.0, 0))) -- runes
+		end
+		for i, side in { { 0.3, 0.8, blue }, { 2.4, 0.65, pale }, { 4.4, 0.72, blue } } do
+			local a, h, color = side[1] :: number, side[2] :: number, side[3] :: Color3
+			B.join(parts, B.crystal(CFrame.Angles(0, a, 0) * CFrame.new(0.82, -0.55 + h / 2, 0) * CFrame.Angles(0, 0, math.rad(-22)),
+				0.24 + i * 0.02, h, color, M.Neon))
+		end
+		for _, float in { V(0.75, 1.35, 0.2), V(-0.65, 1.0, -0.45), V(-0.35, 1.75, 0.55) } do
+			table.insert(parts, part(Block, V(0.15, 0.15, 0.15), pale, M.Neon, float, V(45, 0, 45))) -- floating chips
+		end
+		return parts
+	end)()),
 	crafted("toast_cannon", "Toast Cannon", "Uncommon", "Crafted", "Deployable", "Deploy.ToastCannon", "Breakfast, at high altitude.", {
 		part(Block, V(2, 1.2, 1.4), rgb(190, 196, 206), M.Metal),
 		part(Block, V(1.5, 0.15, 0.3), rgb(40, 40, 46), M.SmoothPlastic, V(0, 0.6, 0)),
@@ -391,11 +445,49 @@ return {
 		part(Cylinder, V(1.6, 0.7, 0.7), rgb(60, 50, 90), M.Metal, V(0.5, 1.2, 0), UPRIGHT),
 		part(Block, V(2.1, 0.15, 2.1), rgb(220, 120, 255), M.Neon, V(0, 0.2, 0)),
 	}),
-	crafted("high_five_machine", "High-Five Machine", "Uncommon", "Crafted", "Deployable", "Deploy.HighFive", "It believes in you.", {
-		part(Block, V(1.4, 1, 1.4), rgb(255, 150, 30), M.SmoothPlastic, V(0, -1, 0)),
-		part(Block, V(1.2, 1.4, 0.5), rgb(220, 70, 70), M.Fabric, V(0, 1.1, 0)),
-		part(Cylinder, V(1.4, 0.3, 0.3), rgb(200, 206, 214), M.Metal, V(0, 0, 0), UPRIGHT),
-	}),
+	crafted("high_five_machine", "High-Five Machine", "Uncommon", "Crafted", "Deployable", "Deploy.HighFive", "It believes in you.", (function()
+		-- An orange motor box with a smiling face panel and a gear on the side, a jointed arm and
+		-- a big padded glove with four fingers and a thumb. GadgetController: Part2 is the palm;
+		-- everything whose center is above the box top (y > -0.5) swings with it.
+		local orange, orangeDark, steel, dark = rgb(255, 150, 30), rgb(214, 110, 16), rgb(200, 206, 214), rgb(34, 36, 44)
+		local red, redDark, white, yellow = rgb(224, 68, 68), rgb(176, 44, 50), rgb(248, 248, 250), rgb(255, 214, 60)
+		local SIDE_ON = V(0, 90, 0) -- cylinder facing the front
+		local parts = {
+			part(Block, V(1.4, 0.9, 1.4), orange, M.SmoothPlastic, V(0, -0.98, 0)), -- box (root)
+			part(Block, V(1.15, 1.0, 0.45), red, M.Fabric, V(0, 1.1, 0)), -- palm (Part2)
+			-- static: box trim, face, gear, button
+			part(Block, V(1.6, 0.14, 1.6), dark, M.Metal, V(0, -1.45, 0)),
+			part(Block, V(1.5, 0.1, 1.5), orangeDark, M.Metal, V(0, -0.56, 0)),
+			part(Block, V(1.0, 0.55, 0.04), dark, M.SmoothPlastic, V(0, -0.98, -0.71)),
+			part(Block, V(0.14, 0.14, 0.04), rgb(90, 240, 255), M.Neon, V(-0.22, -0.9, -0.735)),
+			part(Block, V(0.14, 0.14, 0.04), rgb(90, 240, 255), M.Neon, V(0.22, -0.9, -0.735)),
+			part(Block, V(0.34, 0.06, 0.04), rgb(90, 240, 255), M.Neon, V(0, -1.13, -0.735)),
+			part(Block, V(0.14, 0.06, 0.04), rgb(90, 240, 255), M.Neon, V(-0.21, -1.08, -0.736), V(0, 0, -40)),
+			part(Block, V(0.14, 0.06, 0.04), rgb(90, 240, 255), M.Neon, V(0.21, -1.08, -0.736), V(0, 0, 40)),
+			part(Cylinder, V(0.12, 0.6, 0.6), steel, M.Metal, V(0.75, -0.98, 0)),
+			part(Cylinder, V(0.18, 0.2, 0.2), dark, M.Metal, V(0.78, -0.98, 0)),
+			part(Cylinder, V(0.1, 0.3, 0.3), red, M.Neon, V(-0.45, -0.5, -0.45), UPRIGHT), -- button
+			part(Cylinder, V(0.7, 0.4, 0.4), dark, M.Metal, V(0, -0.5, 0)), -- shoulder axle
+			-- moving arm
+			part(Cylinder, V(0.62, 0.28, 0.28), steel, M.Metal, V(0, -0.16, 0), UPRIGHT),
+			part(Cylinder, V(0.46, 0.38, 0.38), dark, M.Metal, V(0, 0.15, 0)), -- elbow
+			part(Cylinder, V(0.36, 0.22, 0.22), steel, M.Metal, V(0, 0.34, 0), UPRIGHT),
+			part(Block, V(0.9, 0.3, 0.55), white, M.Fabric, V(0, 0.52, 0)), -- cuff
+			part(Block, V(0.92, 0.07, 0.57), redDark, M.Fabric, V(0, 0.52, 0)),
+			-- palm details and thumb
+			part(Cylinder, V(0.04, 0.55, 0.55), yellow, M.Neon, V(0, 1.1, -0.235), SIDE_ON),
+			part(Block, V(0.26, 0.26, 0.05), white, M.SmoothPlastic, V(0, 1.1, -0.25), V(0, 0, 45)),
+			part(Block, V(0.3, 0.6, 0.38), red, M.Fabric, V(-0.76, 1.1, 0), V(0, 0, 38)),
+			part(Ball, V(0.34, 0.34, 0.34), red, M.Fabric, V(-0.94, 1.33, 0)),
+		}
+		for i, height in { 0.55, 0.7, 0.66, 0.48 } do
+			local x = -0.43 + (i - 1) * 0.29
+			table.insert(parts, part(Block, V(0.25, height, 0.38), red, M.Fabric, V(x, 1.6 + height / 2, 0))) -- fingers
+			table.insert(parts, part(Cylinder, V(0.38, 0.25, 0.25), red, M.Fabric, V(x, 1.6 + height, 0), SIDE_ON)) -- tips
+			table.insert(parts, part(Block, V(0.25, 0.04, 0.4), redDark, M.Fabric, V(x, 1.62, 0))) -- knuckle seams
+		end
+		return parts
+	end)()),
 	crafted("arcade_machine", "Arcade Machine", "Rare", "Crafted", "Deployable", "Deploy.Arcade", "Reaction Rush: beat the best time of the yard.", {
 		part(Block, V(1.8, 3.2, 1.4), rgb(60, 70, 170), M.SmoothPlastic),
 		part(Block, V(1.5, 1.1, 0.1), rgb(20, 24, 40), M.SmoothPlastic, V(0, 0.6, -0.72)),

@@ -26,6 +26,7 @@ local NotifyController = require(script.Parent.NotifyController)
 local Hotbar = require(script.Hotbar)
 local PickupPrompt = require(script.PickupPrompt)
 local ThrowButton = require(script.ThrowButton)
+local JumpButtonStyle = require(script.JumpButtonStyle)
 
 local UI = {}
 
@@ -44,6 +45,7 @@ local function mount()
 
 	local hotbar = Hotbar.Mount(screenGui)
 	local throwButton = ThrowButton.Mount(screenGui, InputController.BeginThrow, InputController.EndThrow)
+	JumpButtonStyle.Start()
 	local pickupPrompt = PickupPrompt.Mount(function(prompt: ProximityPrompt)
 		-- Instant local feedback; the server sends the same text and the toast is deduplicated.
 		-- Only junk prompts have no PromptKind; the machine prompt opens its own panel.

@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local MachineConfig = require(ReplicatedStorage.Shared.Config.MachineConfig)
 
 local Theme = require(script.Parent.UI.Theme)
+local EdgeFit = require(script.Parent.UI.EdgeFit)
 
 local BuffController = {}
 
@@ -64,7 +65,7 @@ local function mount()
 	column.Position = UDim2.new(0, 10, 0.46, 0)
 	column.Size = UDim2.fromOffset(120, 160)
 	column.BackgroundTransparency = 1
-	column.Parent = gui
+	column.Parent = EdgeFit.Holder(gui, -1)
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center

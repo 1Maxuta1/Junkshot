@@ -35,7 +35,24 @@ function ThrowButton.Mount(screenGui: ScreenGui, onBegin: () -> (), onEnd: () ->
 	button.Text = ""
 	button.Visible = false
 	Theme.Corner(button, UDim.new(1, 0))
-	local stroke = Theme.Stroke(button, Theme.Colors.Ink, 3)
+	button.BackgroundTransparency = 0.2
+	-- Its own look: ButtonStyleController would add a flat lip, a grey bar on a round button.
+	button:SetAttribute("Dressed", true)
+	local stroke = Theme.Stroke(button, Theme.Colors.White, 3)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(225, 175, 160))
+	gradient.Parent = button
+	local inner = Instance.new("Frame")
+	inner.Name = "InnerRing"
+	inner.AnchorPoint = Vector2.new(0.5, 0.5)
+	inner.Position = UDim2.fromScale(0.5, 0.5)
+	inner.Size = UDim2.fromScale(0.8, 0.8)
+	inner.BackgroundTransparency = 1
+	inner.Interactable = false
+	Theme.Corner(inner, UDim.new(1, 0))
+	Theme.Stroke(inner, Theme.Colors.White, 1.5).Transparency = 0.55
+	inner.Parent = button
 
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(MIN_SIZE, MIN_SIZE)
@@ -101,7 +118,8 @@ function ThrowButton.Mount(screenGui: ScreenGui, onBegin: () -> (), onEnd: () ->
 		end,
 		SetEnabled = function(enabled: boolean)
 			button.BackgroundColor3 = if enabled then Theme.Colors.Accent else Theme.Colors.InkSoft
-			stroke.Transparency = if enabled then 0 else 0.4
+			button.BackgroundTransparency = if enabled then 0.2 else 0.45
+			stroke.Transparency = if enabled then 0.1 else 0.4
 		end,
 	}
 end

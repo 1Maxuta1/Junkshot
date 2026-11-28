@@ -25,6 +25,8 @@ local DURATION = 2.2
 local MAX_LENGTH = 120
 local MAX_VISIBLE = 3
 local DEDUPE_WINDOW = 1
+-- Pixels above the first message: its middle is level with the money pill (Hud: top 8, 34 high).
+local TOP = 10
 
 local ACCENTS: { [Kind]: Color3 } = {
 	Info = Theme.Colors.Ice,
@@ -38,32 +40,33 @@ local stack: Frame? = nil
 local visible: { Frame } = {}
 local lastShown: { [string]: number } = {}
 local order = 0
+local reserved = 0 -- pixels at the very top taken by something else (the race bar)
 
 local function build(): Frame
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "JunkshotToasts"
 	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- up in the top bar, between its buttons
 	gui.DisplayOrder = 10
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 	local frame = Instance.new("Frame")
 	frame.Name = "Stack"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, 8)
-	frame.Size = UDim2.fromScale(0.36, 0.3)
+	frame.Position = UDim2.new(0.5, 0, 0, TOP + reserved)
+	frame.Size = UDim2.fromScale(0.26, 0.3)
 	frame.BackgroundTransparency = 1
 
 	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = Vector2.new(260, 0)
-	sizeLimit.MaxSize = Vector2.new(460, math.huge)
+	sizeLimit.MinSize = Vector2.new(200, 0)
+	sizeLimit.MaxSize = Vector2.new(320, math.huge)
 	sizeLimit.Parent = frame
 
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Vertical
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 4)
 	layout.Parent = frame
 
 	frame.Parent = gui
@@ -102,15 +105,15 @@ function NotifyController.Show(message: string, kind: Kind?)
 	local toast = Instance.new("Frame")
 	toast.Name = "Toast"
 	toast.LayoutOrder = order
-	toast.Size = UDim2.new(1, 0, 0, 44)
+	toast.Size = UDim2.new(1, 0, 0, 30)
 	toast.BackgroundColor3 = Theme.Colors.Panel
-	Theme.Corner(toast, UDim.new(0, 14))
-	Theme.Stroke(toast, Theme.Colors.Ink, 2.5)
+	Theme.Corner(toast, UDim.new(0, 10))
+	Theme.Stroke(toast, Theme.Colors.Ink, 2)
 
 	local strip = Instance.new("Frame")
 	strip.Name = "Accent"
-	strip.Size = UDim2.new(0, 12, 1, -12)
-	strip.Position = UDim2.new(0, 8, 0, 6)
+	strip.Size = UDim2.new(0, 7, 1, -10)
+	strip.Position = UDim2.new(0, 6, 0, 5)
 	strip.BackgroundColor3 = accent
 	Theme.Corner(strip, UDim.new(1, 0))
 	strip.Parent = toast
@@ -118,11 +121,11 @@ function NotifyController.Show(message: string, kind: Kind?)
 	Theme.Label({
 		Name = "Text",
 		Text = message,
-		Size = UDim2.new(1, -36, 1, -10),
-		Position = UDim2.new(0, 28, 0, 5),
+		Size = UDim2.new(1, -26, 1, -8),
+		Position = UDim2.new(0, 20, 0, 4),
 		Color = Theme.Colors.Ink,
-		MinTextSize = 14,
-		MaxTextSize = 22,
+		MinTextSize = 11,
+		MaxTextSize = 15,
 		XAlignment = Enum.TextXAlignment.Left,
 		Parent = toast,
 	})
@@ -146,6 +149,14 @@ function NotifyController.Show(message: string, kind: Kind?)
 		end)
 		fade:Play()
 	end)
+end
+
+-- Keeps `pixels` at the top free: messages appear below them.
+function NotifyController.Reserve(pixels: number)
+	reserved = pixels
+	if stack ~= nil then
+		stack.Position = UDim2.new(0.5, 0, 0, TOP + reserved)
+	end
 end
 
 function NotifyController.Start()

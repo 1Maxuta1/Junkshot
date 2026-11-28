@@ -771,18 +771,28 @@ function Effects.Plasma(ctx)
 end
 
 function Effects.HighFive(ctx)
-	local hand = part(ctx, 2)
-	local handHome = hand.CFrame
+	local palm = part(ctx, 2)
+	local palmHome = palm.Position
+	-- The arm and the glove (everything above the box) swing together around the shoulder.
+	local pivot = ctx.Base.CFrame * CFrame.new(0, ctx.Base.Size.Y / 2, 0)
+	local arm: { { Part: BasePart, Offset: CFrame } } = {}
+	for _, child in ctx.Model:GetChildren() do
+		if child:IsA("BasePart") and pivot:PointToObjectSpace(child.Position).Y > 0.1 then
+			table.insert(arm, { Part = child, Offset = pivot:ToObjectSpace(child.CFrame) })
+		end
+	end
 	local hitAt = -10
 	onFire(ctx, function()
 		hitAt = os.clock()
-		burst(handHome.Position, { rgb(255, 205, 50), rgb(236, 74, 70), rgb(70, 160, 255) }, 36, 22)
+		burst(palmHome, { rgb(255, 205, 50), rgb(236, 74, 70), rgb(70, 160, 255) }, 36, 22)
 	end)
 	return function()
 		local since = os.clock() - hitAt
-		local swing = if since < 1 then math.sin(since * 18) * math.exp(-since * 4) * 0.9 else 0
-		local turn = CFrame.Angles(swing, 0, 0)
-		hand.CFrame = CFrame.new(ctx.Base.Position) * turn * CFrame.new(ctx.Base.Position):ToObjectSpace(handHome)
+		local swing = if since < 1 then math.sin(since * 18) * math.exp(-since * 4) * 0.7 else 0
+		local turned = pivot * CFrame.Angles(swing, 0, 0)
+		for _, piece_ in arm do
+			piece_.Part.CFrame = turned * piece_.Offset
+		end
 	end
 end
 
@@ -945,9 +955,24 @@ function Effects.Launcher(ctx)
 	local home = plate.CFrame
 	local firedAt = -10
 	local half = plate.Size.X / 2 + 0.4
+	-- The coil stretches with the pad: the higher a part sits above the base, the more it moves.
+	local floor = ctx.Base.Position.Y + ctx.Base.Size.Y / 2
+	local height = math.max(home.Position.Y - plate.Size.Y / 2 - floor, 0.1)
+	local moving: { { Part: BasePart, Home: CFrame, Share: number } } = {}
+	for _, child in ctx.Model:GetChildren() do
+		if child:IsA("BasePart") and child ~= ctx.Base then
+			local share = math.clamp((child.Position.Y - floor) / height, 0, 1)
+			if share > 0.05 then
+				table.insert(moving, { Part = child, Home = child.CFrame, Share = share })
+			end
+		end
+	end
 	return function(_, _, powered)
 		local since = os.clock() - firedAt
-		plate.CFrame = home * CFrame.new(0, if since < 0.5 then math.sin(since / 0.5 * math.pi) * 1.4 else 0, 0)
+		local lift = if since < 0.5 then math.sin(since / 0.5 * math.pi) * 1.4 else 0
+		for _, entry in moving do
+			entry.Part.CFrame = entry.Home + Vector3.new(0, lift * entry.Share, 0)
+		end
 		local root, humanoid = liveRoot()
 		if root == nil or humanoid == nil or humanoid.Sit or os.clock() - lastLaunch < 0.6 then
 			return

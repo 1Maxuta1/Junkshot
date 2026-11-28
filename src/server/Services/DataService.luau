@@ -65,6 +65,7 @@ local TEMPLATE: Types.ProfileData = {
 	-- The personal machine (MachineService). Upgrade values are level indexes (1 = default).
 	Machine = {
 		Output = {},
+		Extra = {},
 		Upgrades = { Speed = 1, Storage = 1, Level = 1 },
 		BoostUntil = 0,
 		InstantCredits = 0,

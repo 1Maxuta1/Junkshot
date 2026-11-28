@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local KlunksFormat = require(ReplicatedStorage.Shared.Util.KlunksFormat)
 
 local Theme = require(script.Parent.Parent.UI.Theme)
+local EdgeFit = require(script.Parent.Parent.UI.EdgeFit)
 
 export type Hud = {
 	SetBalance: (value: number) -> (),
@@ -38,13 +39,13 @@ function Hud.Mount(screenGui: ScreenGui): Hud
 	corner.Position = UDim2.new(1, -8, 0, 2)
 	corner.Size = UDim2.new(0, 212, 0, 110)
 	corner.BackgroundTransparency = 1
-	corner.Parent = screenGui
+	corner.Parent = EdgeFit.Holder(screenGui, 1)
 
 	-- Balance pill
 	local pill = Instance.new("Frame")
 	pill.Name = "Balance"
 	pill.AnchorPoint = Vector2.new(1, 0)
-	pill.Position = UDim2.new(1, -8, 0, 8)
+	pill.Position = UDim2.new(1, -12, 0, 8)
 	pill.Size = UDim2.new(0, 160, 0, 34)
 	pill.BackgroundColor3 = Theme.Colors.Ink
 	Theme.Corner(pill, UDim.new(1, 0))
@@ -56,7 +57,7 @@ function Hud.Mount(screenGui: ScreenGui): Hud
 	pillGui.ResetOnSpawn = false
 	pillGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	pillGui.DisplayOrder = 7
-	pill.Parent = pillGui
+	pill.Parent = EdgeFit.Holder(pillGui, 1)
 	pillGui.Parent = localPlayer:WaitForChild("PlayerGui")
 	local coin = Instance.new("Frame")
 	coin.Name = "Coin"

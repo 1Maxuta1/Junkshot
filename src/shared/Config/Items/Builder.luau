@@ -68,6 +68,35 @@ function Builder.path(points: { Vector3 }, diameter: number, color: Color3, mate
 	return list
 end
 
+-- A coil spring standing on the Y axis from y0 to y1 (`steps` tubes per turn).
+function Builder.helix(y0: number, y1: number, radius: number, turns: number, steps: number, diameter: number, color: Color3, material: Enum.Material): { Types.JunkPartSpec }
+	local total = math.floor(turns * steps + 0.5)
+	local function point(i: number): Vector3
+		local a = i / steps * math.pi * 2
+		return Vector3.new(math.cos(a) * radius, y0 + (y1 - y0) * i / total, math.sin(a) * radius)
+	end
+	local list = {}
+	for i = 0, total - 1 do
+		local a, b = point(i), point(i + 1)
+		local overlap = (b - a).Unit * diameter * 0.2 -- closes the gaps at the joints
+		table.insert(list, Builder.tube(a - overlap, b + overlap, diameter, color, material))
+	end
+	return list
+end
+
+-- A six-sided crystal along cf's Y axis (width d, height h) with a pointed tip.
+function Builder.crystal(cf: CFrame, d: number, h: number, color: Color3, material: Enum.Material): { Types.JunkPartSpec }
+	local list = {}
+	for i = 0, 2 do -- three crossed slabs make a hexagonal prism
+		table.insert(list, Builder.at(Enum.PartType.Block, Vector3.new(d, h, d / math.sqrt(3)), color, material,
+			cf * CFrame.Angles(0, i * math.pi / 3, 0)))
+	end
+	-- tip: a cube standing on its corner
+	table.insert(list, Builder.at(Enum.PartType.Block, Vector3.new(d * 0.62, d * 0.62, d * 0.62), color, material,
+		cf * CFrame.new(0, h / 2, 0) * CFrame.fromAxisAngle(Vector3.new(-1, 0, 1).Unit, math.acos(1 / math.sqrt(3)))))
+	return list
+end
+
 -- The same spec, see-through.
 function Builder.clear(spec: Types.JunkPartSpec, transparency: number): Types.JunkPartSpec
 	spec.Transparency = transparency

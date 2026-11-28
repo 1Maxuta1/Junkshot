@@ -45,11 +45,44 @@ return {
 		part(Ball, V(0.35, 0.35, 0.35), rgb(255, 80, 70), M.Neon, V(0, 2.15, 0)),
 		part(Block, V(0.5, 0.2, 0.1), rgb(40, 50, 70), M.SmoothPlastic, V(0, 1.5, -0.52)),
 	}),
-	item("snow_globe", "Snow Globe", "Common", {
-		part(Cylinder, V(0.6, 1.8, 1.8), rgb(150, 96, 60), M.Wood, nil, UPRIGHT),
-		part(Ball, V(1.7, 1.7, 1.7), rgb(210, 236, 255), M.Glass, V(0, 1.1, 0)),
-		part(Ball, V(0.7, 0.7, 0.7), rgb(255, 255, 255), M.SmoothPlastic, V(0, 0.9, 0)),
-	}),
+	item("snow_globe", "Snow Globe", "Common", (function()
+		-- A glass globe on a carved wooden stand with gold rings and a plaque; inside: snow
+		-- drifts, a fir tree, a little snowman and falling flakes.
+		local wood, woodDark, gold = rgb(150, 96, 60), rgb(108, 66, 42), rgb(255, 205, 70)
+		local snow, green, black = rgb(248, 250, 255), rgb(44, 130, 82), rgb(30, 30, 36)
+		local parts = {
+			B.clear(part(Ball, V(1.9, 1.9, 1.9), rgb(214, 238, 255), M.Glass, V(0, 1.15, 0)), 0.7), -- globe (root)
+			part(Cylinder, V(0.22, 1.9, 1.9), woodDark, M.Wood, V(0, -0.22, 0), UPRIGHT),
+			part(Cylinder, V(0.36, 1.66, 1.66), wood, M.Wood, V(0, 0.05, 0), UPRIGHT),
+			part(Cylinder, V(0.08, 1.78, 1.78), gold, M.Metal, V(0, -0.1, 0), UPRIGHT),
+			part(Cylinder, V(0.12, 1.38, 1.38), gold, M.Metal, V(0, 0.28, 0), UPRIGHT), -- collar
+			part(Block, V(0.7, 0.2, 0.05), gold, M.Metal, V(0, 0.06, -0.83)), -- plaque
+			part(Block, V(0.4, 0.04, 0.055), woodDark, M.Metal, V(0, 0.06, -0.835)),
+			part(Cylinder, V(0.2, 1.22, 1.22), snow, M.SmoothPlastic, V(0, 0.45, 0), UPRIGHT), -- snow ground
+			part(Ball, V(0.5, 0.5, 0.5), snow, M.SmoothPlastic, V(0.2, 0.42, 0.2)),
+			-- fir tree
+			part(Cylinder, V(0.24, 0.14, 0.14), woodDark, M.Wood, V(-0.28, 0.65, 0.12), UPRIGHT),
+			part(Cylinder, V(0.18, 0.6, 0.6), green, M.Grass, V(-0.28, 0.82, 0.12), UPRIGHT),
+			part(Cylinder, V(0.18, 0.46, 0.46), green, M.Grass, V(-0.28, 1.0, 0.12), UPRIGHT),
+			part(Cylinder, V(0.18, 0.32, 0.32), green, M.Grass, V(-0.28, 1.18, 0.12), UPRIGHT),
+			part(Cylinder, V(0.16, 0.18, 0.18), green, M.Grass, V(-0.28, 1.34, 0.12), UPRIGHT),
+			part(Block, V(0.12, 0.12, 0.12), gold, M.Neon, V(-0.28, 1.5, 0.12), V(45, 0, 45)), -- star
+			-- snowman
+			part(Ball, V(0.46, 0.46, 0.46), snow, M.SmoothPlastic, V(0.26, 0.74, -0.18)),
+			part(Ball, V(0.32, 0.32, 0.32), snow, M.SmoothPlastic, V(0.26, 1.04, -0.18)),
+			part(Ball, V(0.05, 0.05, 0.05), black, M.SmoothPlastic, V(0.2, 1.09, -0.33)),
+			part(Ball, V(0.05, 0.05, 0.05), black, M.SmoothPlastic, V(0.32, 1.09, -0.33)),
+			part(Block, V(0.05, 0.05, 0.16), rgb(255, 140, 40), M.SmoothPlastic, V(0.26, 1.03, -0.39)),
+			part(Cylinder, V(0.06, 0.38, 0.38), rgb(220, 56, 60), M.Fabric, V(0.26, 0.91, -0.18), UPRIGHT), -- scarf
+			part(Cylinder, V(0.04, 0.3, 0.3), black, M.SmoothPlastic, V(0.26, 1.2, -0.18), UPRIGHT), -- hat
+			part(Cylinder, V(0.16, 0.18, 0.18), black, M.SmoothPlastic, V(0.26, 1.29, -0.18), UPRIGHT),
+		}
+		for _, flake in { V(0.5, 1.5, 0), V(-0.55, 1.35, -0.2), V(0.1, 1.75, -0.35), V(-0.15, 1.6, 0.4), V(0.4, 1.3, 0.45), V(-0.4, 1.8, 0.05), V(0.62, 0.95, 0.2), V(-0.58, 0.9, -0.3) } do
+			table.insert(parts, part(Ball, V(0.07, 0.07, 0.07), snow, M.Neon, flake))
+		end
+		table.insert(parts, part(Ball, V(0.16, 0.16, 0.16), snow, M.Neon, V(-0.45, 1.7, -0.62))) -- glint on the glass
+		return parts
+	end)()),
 	item("patched_mitten", "Patched Mitten", "Common", {
 		part(Block, V(1.4, 1.8, 0.6), rgb(220, 70, 70), M.Fabric),
 		part(Block, V(0.6, 0.8, 0.55), rgb(220, 70, 70), M.Fabric, V(0.85, 0.1, 0), V(0, 0, -30)),
@@ -81,11 +114,43 @@ return {
 		table.insert(parts, B.tube(V(-0.42, 1.58, 0), V(0.25, 1.58, 0), 0.24, wood, M.Wood))
 		return parts
 	end)()),
-	item("ice_skate", "Ice Skate", "Uncommon", {
-		part(Block, V(0.9, 1.4, 2), rgb(80, 200, 120), M.SmoothPlastic),
-		part(Block, V(0.9, 0.8, 0.9), rgb(80, 200, 120), M.SmoothPlastic, V(0, 1.05, 0.55)),
-		part(Block, V(0.15, 0.25, 2.6), rgb(220, 230, 240), M.Metal, V(0, -0.85, 0)),
-	}),
+	item("ice_skate", "Ice Skate", "Uncommon", (function()
+		-- A figure skate: leather boot with a round toe, heel, tongue, crossed laces and eyelets,
+		-- a fur cuff, two blade mounts and a steel blade with a curled tip and toe pick.
+		local leather, dark, white = rgb(80, 200, 120), rgb(44, 130, 84), rgb(246, 248, 252)
+		local steel, lace = rgb(220, 230, 240), rgb(255, 255, 255)
+		local parts = {
+			part(Block, V(0.9, 0.62, 1.5), leather, M.Leather, V(0, -0.18, -0.05)), -- foot (root)
+			part(Cylinder, V(0.9, 0.62, 0.62), dark, M.Leather, V(0, -0.18, -0.8)), -- round toe
+			part(Block, V(0.94, 1.35, 0.85), leather, M.Leather, V(0, 0.7, 0.4)), -- ankle shaft
+			part(Cylinder, V(0.94, 0.85, 0.85), leather, M.Leather, V(0, 0.15, 0.55)),
+			part(Block, V(0.98, 0.75, 0.2), dark, M.Leather, V(0, -0.05, 0.85)), -- heel counter
+			part(Block, V(0.55, 1.2, 0.16), white, M.Fabric, V(0, 0.82, -0.08), V(14, 0, 0)), -- tongue
+			part(Block, V(1.06, 0.3, 0.98), white, M.Fabric, V(0, 1.45, 0.4)), -- fur cuff
+			part(Block, V(0.98, 0.12, 2.0), rgb(40, 44, 52), M.Slate, V(0, -0.55, -0.05)), -- sole
+			-- blade
+			part(Block, V(0.2, 0.34, 0.24), steel, M.Metal, V(0, -0.76, -0.6)),
+			part(Block, V(0.2, 0.34, 0.3), steel, M.Metal, V(0, -0.76, 0.6)),
+			part(Block, V(0.12, 0.18, 2.3), steel, M.Metal, V(0, -0.99, 0.02)),
+			part(Block, V(0.12, 0.16, 0.45), steel, M.Metal, V(0, -0.88, -1.25), V(35, 0, 0)),
+			part(Block, V(0.12, 0.16, 0.3), steel, M.Metal, V(0, -0.68, -1.4), V(75, 0, 0)),
+			part(Block, V(0.1, 0.12, 0.12), steel, M.Metal, V(0, -1.04, -1.02), V(45, 0, 0)), -- toe pick
+			part(Block, V(0.96, 0.06, 0.5), white, M.SmoothPlastic, V(0, 0.12, -0.6), V(8, 0, 0)), -- stripe
+		}
+		for i = 0, 3 do -- crossed laces climbing the front of the shaft, with eyelets
+			local y, z = 0.34 + i * 0.28, -0.22 + i * 0.07
+			for _, turn in { -28, 28 } do
+				table.insert(parts, part(Block, V(0.62, 0.05, 0.05), lace, M.Fabric, V(0, y, z), V(0, 0, turn)))
+			end
+			for _, x in { -0.32, 0.32 } do
+				table.insert(parts, part(Ball, V(0.09, 0.09, 0.09), steel, M.Metal, V(x, y - 0.12, z + 0.02)))
+			end
+		end
+		table.insert(parts, part(Ball, V(0.18, 0.18, 0.18), lace, M.Fabric, V(0, 1.38, -0.14))) -- bow
+		table.insert(parts, part(Block, V(0.36, 0.07, 0.07), lace, M.Fabric, V(-0.2, 1.26, -0.16), V(0, 0, 40)))
+		table.insert(parts, part(Block, V(0.36, 0.07, 0.07), lace, M.Fabric, V(0.2, 1.26, -0.16), V(0, 0, -40)))
+		return parts
+	end)()),
 	item("spring_bot", "Spring Bot", "Uncommon", {
 		part(Ball, V(1.5, 1.5, 1.5), rgb(80, 210, 140), M.SmoothPlastic),
 		part(Cylinder, V(0.3, 1.1, 1.1), rgb(235, 55, 130), M.Metal, V(0, -0.95, 0), UPRIGHT),
@@ -116,13 +181,44 @@ return {
 		part(Cylinder, V(0.15, 0.45, 0.45), rgb(60, 150, 255), M.Neon, V(0.5, 0.35, -0.2), UPRIGHT),
 		part(Cylinder, V(0.15, 0.45, 0.45), rgb(255, 210, 60), M.Neon, V(0.5, 0.35, 0.35), UPRIGHT),
 	}),
-	item("frost_lantern", "Frost Lantern", "Rare", {
-		part(Block, V(1.3, 0.25, 1.3), rgb(40, 50, 80), M.Metal, V(0, -0.9, 0)),
-		part(Block, V(1.1, 1.5, 1.1), rgb(140, 210, 255), M.Glass),
-		part(Ball, V(0.7, 0.7, 0.7), rgb(120, 200, 255), M.Neon),
-		part(Block, V(1.3, 0.25, 1.3), rgb(40, 50, 80), M.Metal, V(0, 0.9, 0)),
-		part(Cylinder, V(0.15, 0.7, 0.7), rgb(40, 50, 80), M.Metal, V(0, 1.2, 0)),
-	}),
+	item("frost_lantern", "Frost Lantern", "Rare", (function()
+		-- An old iron lantern with a glowing ice crystal inside: stepped base and roof, four
+		-- posts, frosted panes with cross bars, a ring handle, snow on top and icicles.
+		local iron, trim, ice = rgb(40, 50, 80), rgb(110, 130, 170), rgb(200, 238, 255)
+		local glass, glow = rgb(160, 220, 255), rgb(120, 200, 255)
+		local parts = {
+			part(Block, V(0.42, 0.42, 0.42), glow, M.Neon, V(0, -0.05, 0), V(45, 0, 45)), -- crystal (root)
+			part(Block, V(0.26, 0.9, 0.26), rgb(225, 245, 255), M.Neon, V(0, 0, 0), V(0, 45, 0)),
+			part(Block, V(1.45, 0.16, 1.45), iron, M.Metal, V(0, -1.02, 0)), -- base steps
+			part(Block, V(1.2, 0.16, 1.2), trim, M.Metal, V(0, -0.86, 0)),
+			part(Block, V(1.32, 0.14, 1.32), iron, M.Metal, V(0, 0.78, 0)), -- roof steps
+			part(Block, V(1.5, 0.1, 1.5), trim, M.Metal, V(0, 0.9, 0)),
+			part(Block, V(1.1, 0.2, 1.1), iron, M.Metal, V(0, 1.04, 0)),
+			part(Block, V(0.66, 0.2, 0.66), iron, M.Metal, V(0, 1.22, 0)),
+			part(Cylinder, V(0.22, 0.3, 0.3), trim, M.Metal, V(0, 1.4, 0), UPRIGHT),
+			part(Block, V(1.0, 0.1, 0.95), rgb(248, 251, 255), M.Snow, V(0.1, 1.16, 0.08), V(0, 20, 0)), -- snow
+			part(Ball, V(0.42, 0.42, 0.42), rgb(248, 251, 255), M.Snow, V(-0.3, 1.14, -0.2)),
+		}
+		for _, x in { -0.55, 0.55 } do
+			for _, z in { -0.55, 0.55 } do
+				table.insert(parts, part(Block, V(0.13, 1.55, 0.13), iron, M.Metal, V(x, -0.02, z))) -- posts
+				table.insert(parts, part(Ball, V(0.2, 0.2, 0.2), trim, M.Metal, V(x * 1.2, 0.98, z * 1.2)))
+				table.insert(parts, part(Ball, V(0.24, 0.24, 0.24), iron, M.Metal, V(x * 1.15, -1.14, z * 1.15))) -- feet
+			end
+		end
+		for _, side in { -1, 1 } do -- panes and their cross bars
+			table.insert(parts, B.clear(part(Block, V(0.98, 1.5, 0.05), glass, M.Glass, V(0, -0.02, side * 0.54)), 0.7))
+			table.insert(parts, B.clear(part(Block, V(0.05, 1.5, 0.98), glass, M.Glass, V(side * 0.54, -0.02, 0)), 0.7))
+			table.insert(parts, part(Block, V(0.98, 0.06, 0.07), iron, M.Metal, V(0, 0.32, side * 0.56)))
+			table.insert(parts, part(Block, V(0.07, 0.06, 0.98), iron, M.Metal, V(side * 0.56, 0.32, 0)))
+			table.insert(parts, part(Block, V(0.42, 0.16, 0.04), ice, M.Ice, V(side * 0.18, -0.72, side * 0.575))) -- frost
+		end
+		for _, drip in { { -0.55, -0.73, 0.4 }, { -0.15, -0.75, 0.26 }, { 0.42, -0.73, 0.34 }, { 0.72, 0.35, 0.3 }, { 0.73, -0.4, 0.22 } } do
+			table.insert(parts, part(Block, V(0.08, drip[3], 0.08), ice, M.Ice, V(drip[1], 0.84 - drip[3] / 2, drip[2]), V(0, 45, 0))) -- icicles
+		end
+		B.join(parts, B.path({ V(-0.14, 1.46, 0), V(-0.36, 1.68, 0), V(-0.22, 1.92, 0), V(0.22, 1.92, 0), V(0.36, 1.68, 0), V(0.14, 1.46, 0) }, 0.09, trim, M.Metal))
+		return parts
+	end)()),
 
 	-- Epic
 	withBehavior("Ability.PlasmaToast", item("plasma_toaster", "Plasma Toaster", "Epic", {

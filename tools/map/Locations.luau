@@ -61,12 +61,21 @@ local function solid(parent, props)
 	return Prefabs.Part(parent, props)
 end
 
+-- A CFrame between a and b whose -Z points at b. Lune's CFrame.lookAt gets slanted directions
+-- wrong (the crane's beams pointed everywhere), so it is built from the axes here.
+local function between(a, b)
+	local look = (b - a).Unit
+	local up = if math.abs(look.Y) > 0.999 then Vector3.new(1, 0, 0) else Vector3.new(0, 1, 0)
+	local right = look:Cross(up).Unit
+	return CFrame.fromMatrix((a + b) / 2, right, right:Cross(look), -look)
+end
+
 -- A straight bar from point a to point b.
 local function bar(parent, a, b, thickness, color, shadow)
 	return (if shadow then solid else detail)(parent, {
 		Name = "Bar",
 		Size = Vector3.new(thickness, thickness, (b - a).Magnitude),
-		CFrame = CFrame.lookAt((a + b) / 2, b),
+		CFrame = between(a, b),
 		Color = color,
 		Material = Enum.Material.Metal,
 	})
@@ -382,7 +391,7 @@ local function towerCrane(parent, cf)
 	local apex = head * CFrame.new(0, 11, 0)
 	for _, target in { head * CFrame.new(30, 3.8, 0), head * CFrame.new(-12, 2.8, 0) } do
 		local a, b = apex.Position, target.Position
-		detail(m, { Name = "Pendant", Size = Vector3.new(0.14, 0.14, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b), Color = C.Ink })
+		detail(m, { Name = "Pendant", Size = Vector3.new(0.14, 0.14, (b - a).Magnitude), CFrame = between(a, b), Color = C.Ink })
 	end
 	warningLight(m, head * CFrame.new(42.6, 2.4, 0))
 	-- Trolley, hook block and the load: a bundle of pipes swinging over the yard
@@ -398,7 +407,7 @@ local function towerCrane(parent, cf)
 	for _, z in { -1.2, 1.2 } do
 		local a = (head * CFrame.new(trolleyX, hookY - 3, 0)).Position
 		local b = (load * CFrame.new(0, 1, z * 2.2)).Position
-		detail(m, { Name = "Sling", Size = Vector3.new(0.1, 0.1, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b), Color = C.Ink })
+		detail(m, { Name = "Sling", Size = Vector3.new(0.1, 0.1, (b - a).Magnitude), CFrame = between(a, b), Color = C.Ink })
 	end
 	for row = 0, 1 do
 		for index = 0, 2 - row do
@@ -536,7 +545,7 @@ local function fence(parent, from, to)
 		solid(m, { Name = "Post", Size = Vector3.new(0.35, 6, 0.35), CFrame = CFrame.new(p + Vector3.new(0, 3, 0)), Color = STEEL, Material = Enum.Material.Metal, CastShadow = false })
 		if index < count then
 			local q = from + dir * (length * (index + 0.5) / count)
-			local look = CFrame.lookAt(q + Vector3.new(0, 3, 0), q + Vector3.new(0, 3, 0) + dir)
+			local look = between(q + Vector3.new(0, 3, 0) - dir, q + Vector3.new(0, 3, 0) + dir)
 			detail(m, { Name = "Mesh", Size = Vector3.new(0.1, 5.4, length / count), CFrame = look, Color = STEEL, Material = Enum.Material.DiamondPlate, Transparency = 0.55, CanCollide = true })
 			detail(m, { Name = "Rail", Size = Vector3.new(0.15, 0.15, length / count), CFrame = look * CFrame.new(0, 2.8, 0), Color = STEEL, Material = Enum.Material.Metal })
 		end

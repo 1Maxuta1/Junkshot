@@ -17,6 +17,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local InputController = require(script.Parent.InputController)
 local Theme = require(script.Parent.UI.Theme)
+local EdgeFit = require(script.Parent.UI.EdgeFit)
 local Window = require(script.Parent.EconomyController.Window)
 
 local OnboardingController = {}
@@ -85,7 +86,7 @@ local function run()
 	card.BackgroundColor3 = Theme.Colors.Panel
 	Theme.Corner(card, UDim.new(0, 14))
 	Theme.Stroke(card, Theme.Colors.Ink, 2.5)
-	card.Parent = gui
+	card.Parent = EdgeFit.Holder(gui, -1)
 	local step = Theme.Label({ Name = "Step", Text = "", Size = UDim2.new(1, -86, 0, 18), Position = UDim2.new(0, 10, 0, 11),
 		Color = Theme.Colors.AccentDark, MinTextSize = 11, MaxTextSize = 14, XAlignment = Enum.TextXAlignment.Left, Parent = card })
 	local title = Theme.Label({ Name = "Title", Text = "", Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 38),

@@ -1,8 +1,9 @@
 --!strict
 --[[
-	MonetizationConfig: the registry of every Robux product. EVERY ID IS 0 = NOT CONFIGURED:
-	an unconfigured product shows "Coming soon" and can never be bought or granted. Nothing here
-	creates or activates anything on Roblox; real ids are added by hand after review.
+	MonetizationConfig: the registry of every Robux product. The ids belong to the products of
+	this experience (created 2026-11-28); an id of 0 = NOT CONFIGURED: it shows "Coming soon"
+	and can never be bought or granted. Nothing here creates or changes anything on Roblox, and
+	prices are set on Roblox (PriceRobux is only shown until Roblox returns the real price).
 
 	To enable a product:
 	  1. Create it in Creator Hub (Game Pass or Developer Product), set its price there.
@@ -28,7 +29,7 @@ local MonetizationConfig = {
 	GamePasses = {
 		StarterPack = {
 			Key = "StarterPack",
-			GamePassId = 0, -- placeholder: paste the real Game Pass id here
+			GamePassId = 2102100742,
 			DisplayName = "JUNKSHOT Starter Pack",
 			Description = "A head start and a set of exclusive looks.",
 			Icon = "",
@@ -49,11 +50,33 @@ local MonetizationConfig = {
 				{ Text = "\"Early Scrapper\" title", Kind = "Cosmetic" },
 			},
 		},
+		-- Looks only: nothing here changes gameplay, so it is balanced for everybody.
+		AuroraPass = {
+			Key = "AuroraPass",
+			GamePassId = 2099227621,
+			DisplayName = "Aurora Pass",
+			Description = "The northern lights follow you. Looks only: no gameplay advantage.",
+			Icon = "",
+			PriceRobux = 99,
+			Category = "GamePasses",
+			Featured = true,
+			ShowInMachine = false,
+			Grant = {
+				Cosmetics = { "companion_aurora_fox", "aura_northern_lights", "machine_aurora", "title_northern_light" },
+			},
+			Rewards = {
+				{ Text = "Aurora Fox companion", Kind = "Cosmetic" },
+				{ Text = "Northern Lights trail", Kind = "Cosmetic" },
+				{ Text = "Aurora machine skin", Kind = "Cosmetic" },
+				{ Text = "\"Northern Light\" title", Kind = "Cosmetic" },
+			},
+		},
 		FastMachine = {
 			Key = "FastMachine",
-			GamePassId = 0,
+			PaidRandom = true,
+			GamePassId = 2102076850,
 			DisplayName = "Fast Machine",
-			Description = "Every job is 20% faster, forever.",
+			Description = "Recycling and crafting are 20% faster, forever (not the Wish Furnace).",
 			Icon = "",
 			PriceRobux = 299,
 			Category = "GamePasses",
@@ -67,7 +90,8 @@ local MonetizationConfig = {
 		-- Machine time by the hour: 10 Robux each started hour (Roblox prices are fixed per product).
 		Skip1h = {
 			Key = "Skip1h",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135658,
 			DisplayName = "Finish Now (up to 1 h)",
 			Description = "Removes up to 1 h from the running job.",
 			Icon = "",
@@ -80,7 +104,8 @@ local MonetizationConfig = {
 		},
 		Skip2h = {
 			Key = "Skip2h",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135669,
 			DisplayName = "Finish Now (up to 2 h)",
 			Description = "Removes up to 2 h from the running job.",
 			Icon = "",
@@ -93,7 +118,8 @@ local MonetizationConfig = {
 		},
 		Skip3h = {
 			Key = "Skip3h",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135675,
 			DisplayName = "Finish Now (up to 3 h)",
 			Description = "Removes up to 3 h from the running job.",
 			Icon = "",
@@ -106,7 +132,8 @@ local MonetizationConfig = {
 		},
 		Skip4h = {
 			Key = "Skip4h",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135680,
 			DisplayName = "Finish Now (up to 4 h)",
 			Description = "Removes up to 4 h from the running job.",
 			Icon = "",
@@ -119,7 +146,8 @@ local MonetizationConfig = {
 		},
 		Skip5h = {
 			Key = "Skip5h",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135694,
 			DisplayName = "Finish Now (up to 5 h)",
 			Description = "Removes up to 5 h from the running job.",
 			Icon = "",
@@ -132,7 +160,8 @@ local MonetizationConfig = {
 		},
 		Skip6h = {
 			Key = "Skip6h",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135703,
 			DisplayName = "Finish Now (up to 6 h)",
 			Description = "Removes up to 6 h from the running job.",
 			Icon = "",
@@ -146,7 +175,8 @@ local MonetizationConfig = {
 		-- Currency packs.
 		Klunks5k = {
 			Key = "Klunks5k",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135710,
 			DisplayName = "Handful of Klunks",
 			Description = "5000 Klunks right away.",
 			Icon = "",
@@ -159,7 +189,8 @@ local MonetizationConfig = {
 		},
 		Klunks25k = {
 			Key = "Klunks25k",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135715,
 			DisplayName = "Crate of Klunks",
 			Description = "25000 Klunks right away.",
 			Icon = "",
@@ -172,7 +203,8 @@ local MonetizationConfig = {
 		},
 		Klunks100k = {
 			Key = "Klunks100k",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135723,
 			DisplayName = "Vault of Klunks",
 			Description = "100000 Klunks right away.",
 			Icon = "",
@@ -196,9 +228,10 @@ local MonetizationConfig = {
 		},
 		SpeedBoost = {
 			Key = "SpeedBoost",
-			ProductId = 0,
+			PaidRandom = true,
+			ProductId = 3737135729,
 			DisplayName = "Speed Boost (30 min)",
-			Description = "Jobs started in the next 30 minutes run twice as fast.",
+			Description = "Recycling and crafting started in the next 30 minutes run twice as fast (not the Wish Furnace).",
 			Icon = "",
 			PriceRobux = 29,
 			Category = "Boosts",
@@ -226,6 +259,13 @@ local MonetizationConfig = {
 	OwnershipRetries = { 2, 5, 15 }, -- seconds between UserOwnsGamePassAsync retries on API errors
 	OwnershipRecheck = 120, -- seconds: keep retrying in the background after an API failure
 }
+
+-- Entries marked PaidRandom feed random results (Klunks buy things to recycle; speed-ups finish
+-- random jobs). Roblox forbids selling those in some places: the server asks PolicyService and
+-- sets the player attribute PaidRandomAllowed (MonetizationService); unknown counts as no.
+function MonetizationConfig.AllowedFor(player: Player, entry: any): boolean
+	return entry.PaidRandom ~= true or player:GetAttribute("PaidRandomAllowed") == true
+end
 
 local function deepFreeze(value: any)
 	if type(value) == "table" and not table.isfrozen(value) then

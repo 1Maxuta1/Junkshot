@@ -1,6 +1,6 @@
 --!strict
 --[[
-	GraphicsController: "Lite graphics" for weak devices (setting in the SOUND window, saved).
+	GraphicsController: "Lite graphics" for weak devices (setting in the SETTINGS window, saved).
 
 	  Auto  (default) a touch device that runs below AUTO_FPS after joining switches to Lite
 	  Lite  no shadows, clouds, sun rays or bloom; less snow; gadget effects only close by
@@ -76,7 +76,7 @@ local function measure()
 	if fps < AUTO_FPS and AudioController.GetGraphics() == "Auto" then
 		autoLite = true
 		apply()
-		NotifyController.Show("Lite graphics switched on (change it in SOUND)", "Info")
+		NotifyController.Show("Lite graphics switched on (change it in SETTINGS)", "Info")
 	end
 end
 

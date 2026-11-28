@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local PlayerUpgrades = require(ReplicatedStorage.Shared.Config.PlayerUpgrades)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopConfig = require(ReplicatedStorage.Shared.Config.ShopConfig)
@@ -27,6 +28,7 @@ local KlunksFormat = require(ReplicatedStorage.Shared.Util.KlunksFormat)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local UpgradeModels = require(script.Parent.Parent.UI.UpgradeModels)
 local Window = require(script.Parent.Window)
+local ShopController = require(script.Parent.Parent.ShopController)
 
 export type Source = {
 	Carried: () -> { { Uid: string, Id: string } },
@@ -44,6 +46,11 @@ export type Dealer = {
 local Dealer = {}
 
 local CONFIRM_SECONDS = 3
+-- The Robux offers shown on top of the UPGRADES tab, in this order.
+local ROBUX_OFFERS = {
+	{ Pass = "FastMachine" }, { Product = "SpeedBoost" }, { Pass = "StarterPack" }, { Pass = "AuroraPass" },
+	{ Product = "Klunks5k" }, { Product = "Klunks25k" }, { Product = "Klunks100k" },
+}
 
 local function newRequestId(): string
 	return HttpService:GenerateGUID(false)
@@ -235,6 +242,32 @@ function Dealer.Mount(screenGui: ScreenGui, source: Source): Dealer
 		Window.Clear(list)
 		local balance = source.Balance()
 		local level = playerLevel()
+		Window.Header(list, 0, "ROBUX")
+		for index, offer in ROBUX_OFFERS do
+			local isPass = offer.Pass ~= nil
+			local item: any = if isPass then (MonetizationConfig.GamePasses :: any)[offer.Pass] else (MonetizationConfig.Products :: any)[offer.Product]
+			if not MonetizationConfig.AllowedFor(Players.LocalPlayer, item) then
+				continue
+			end
+			local id = if isPass then item.GamePassId else item.ProductId
+			local owned = isPass and Players.LocalPlayer:GetAttribute(`Pass_{offer.Pass}`) == true
+			local row = Window.Row(list, index, item.DisplayName, item.Description, nil)
+			row.Frame.BackgroundColor3 = Color3.fromRGB(255, 240, 210)
+			local price = ShopController.PriceText(if isPass then "pass" else "product", id, item.PriceRobux)
+			local text = if owned then "OWNED" elseif id ~= 0 then `BUY  {price}` else `SOON  {price}`
+			local button = Window.SmallButton(row.Right, text,
+				if not owned and id ~= 0 then Theme.Colors.Success else Theme.Colors.InkSoft, UDim2.new(0, 140, 0, 40))
+			if not owned then
+				button.Activated:Connect(function()
+					if isPass then
+						ShopController.PromptPass(item)
+					else
+						ShopController.PromptProduct(item)
+					end
+				end)
+			end
+		end
+		Window.Header(list, 19, "KLUNKS")
 		for index, upgrade in PlayerUpgrades.List do
 			local current = upgradeLevel(upgrade.Id)
 			local nextLevel = upgrade.Levels[current + 1]
@@ -242,7 +275,7 @@ function Dealer.Mount(screenGui: ScreenGui, source: Source): Dealer
 			local subtitle = if nextLevel ~= nil
 				then `{upgrade.Description}  ·  {now} -> {formatUpgradeValue(upgrade.Id, nextLevel.Value)}`
 				else `{upgrade.Description}  ·  {now} (max)`
-			local row = Window.Row(list, index, `{upgrade.DisplayName}  ·  Lv {current}/{#upgrade.Levels}`, subtitle, nil)
+			local row = Window.Row(list, 20 + index, `{upgrade.DisplayName}  ·  Lv {current}/{#upgrade.Levels}`, subtitle, nil)
 			local shown = math.min(current + 1, #upgrade.Levels) -- what the next level looks like
 			Window.RowIcon(row, if upgrade.Id == "CarryCapacity" then BackpackModels.Build(shown) else UpgradeModels.Build(upgrade.Id, shown))
 			local text, color, enabled

@@ -10,11 +10,14 @@
 	    while the owner is offline and on any server.
 
 	Machine data
-	  Job       the running process { Kind, Label, StartedAt, Duration, Accelerated, Inputs,
+	  Job       the MAIN running process { Kind, Label, StartedAt, Duration, Accelerated, Inputs,
 	            RecipeId?, Result }. Result is decided WHEN THE JOB STARTS (no re-roll by
 	            rejoining). Completion = StartedAt + Duration - Accelerated.
-	  Output    finished items waiting for their owner (at most the Storage upgrade's slots;
-	            a job can only start when its result has a free slot, so nothing is ever lost).
+	  Extra     the other running jobs. The Level upgrade gives 1..3 slots (jobs at once); only
+	            one of them is a craft / Wish Furnace. Job is that craft, else the job done
+	            first: clicks, bought time and the Golden Wrench act on it.
+	  Output    finished items waiting for their owner (at most Storage upgrade + slots - 1; a
+	            job only starts when its result has a free place, so nothing is ever lost).
 	  Upgrades  { Speed, Storage, Level } level indexes into MachineConfig.Upgrades.
 
 	Lifecycle of an item through the machine
@@ -58,10 +61,12 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 local CarryService = require(script.Parent.CarryService)
+local CosmeticsService = require(script.Parent.CosmeticsService)
 local CraftingService = require(script.Parent.CraftingService)
 local EconomyService = require(script.Parent.EconomyService)
 local DataService = require(script.Parent.DataService)
 local JunkService = require(script.Parent.JunkService)
+local MachineLooks = require(script.Parent.MachineLooks)
 local PlotService = require(script.Parent.PlotService)
 local RemoteGuard = require(script.Parent.RemoteGuard)
 local RewardService = require(script.Parent.RewardService)
@@ -126,12 +131,29 @@ local function upgradeValue(upgradeId: string, level: number): number
 	return levels[math.clamp(level, 1, #levels)].Value
 end
 
-local function capacity(data: MachineData): number
-	return upgradeValue("Storage", data.Upgrades.Storage)
-end
-
 local function machineLevel(data: MachineData): number
 	return upgradeValue("Level", data.Upgrades.Level)
+end
+
+-- Jobs that can run at once: one per machine level.
+local function slots(data: MachineData): number
+	return machineLevel(data)
+end
+
+-- Places on the tray: every extra slot brings one with it.
+local function capacity(data: MachineData): number
+	return upgradeValue("Storage", data.Upgrades.Storage) + slots(data) - 1
+end
+
+local function allJobs(data: any): { any }
+	local list = {}
+	if data.Job ~= nil then
+		table.insert(list, data.Job)
+	end
+	for _, job in data.Extra or {} do
+		table.insert(list, job)
+	end
+	return list
 end
 
 local function completesAt(job: MachineJob): number
@@ -140,6 +162,20 @@ end
 
 local function remaining(job: MachineJob): number
 	return math.max(0, completesAt(job) - now())
+end
+
+-- Chooses the main job (data.Job): the craft / Wish Furnace, else the one done first.
+local function arrange(data: any)
+	local list = allJobs(data)
+	table.sort(list, function(a: any, b: any): boolean
+		local craftA, craftB = a.Kind ~= "Recycle", b.Kind ~= "Recycle"
+		if craftA ~= craftB then
+			return craftA
+		end
+		return completesAt(a) < completesAt(b)
+	end)
+	data.Job = table.remove(list, 1)
+	data.Extra = list
 end
 
 -- Base seconds -> real seconds for this machine (Speed upgrade, pass, active boost).
@@ -191,8 +227,7 @@ local function sanitize(player: Player, data: any, carry: any)
 		data.ResultSeq = 0
 	end
 
-	local job = data.Job
-	if job ~= nil then
+	local function checked(job: any): any
 		local valid = type(job) == "table"
 			and (job.Kind == "Recycle" or job.Kind == "Craft" or job.Kind == "Mythic")
 			and Validate.IsFiniteNumber(job.StartedAt)
@@ -213,11 +248,23 @@ local function sanitize(player: Player, data: any, carry: any)
 			if type(job.Inputs) ~= "table" then
 				job.Inputs = {}
 			end
-		else
-			warn(`[MachineService] {player.Name}: dropped an invalid saved job`)
-			data.Job = nil
+			return job
+		end
+		warn(`[MachineService] {player.Name}: dropped an invalid saved job`)
+		return nil
+	end
+	data.Job = if data.Job ~= nil then checked(data.Job) else nil
+	local extra = {}
+	if type(data.Extra) == "table" then
+		for _, entry in data.Extra do
+			local job = checked(entry)
+			if job ~= nil then
+				table.insert(extra, job)
+			end
 		end
 	end
+	data.Extra = extra
+	arrange(data)
 
 	local output: { CarriedJunk } = {}
 	if type(data.Output) == "table" then
@@ -248,6 +295,7 @@ local function publish(machine: Machine)
 		return
 	end
 	local data = machine.Data
+	MachineLooks.Apply(model, data.Upgrades, CosmeticsService.GetEquipped(machine.Player, "Machine")) -- rebuilt only on change
 	local job = data.Job
 	local state: Types.MachineState = if job ~= nil then "Processing" elseif #data.Output > 0 then "RewardReady" else "Idle"
 	model:SetAttribute("State", state)
@@ -264,6 +312,14 @@ local function publish(machine: Machine)
 	end
 	model:SetAttribute("OutputList", table.concat(outputs, ",")) -- "uid:id,uid:id" for the panel
 	model:SetAttribute("OutputCapacity", capacity(data))
+	model:SetAttribute("Slots", slots(data))
+	model:SetAttribute("SlotsUsed", #allJobs(data))
+	model:SetAttribute("CraftBusy", job ~= nil and job.Kind ~= "Recycle")
+	local others = {}
+	for _, other in data.Extra or {} do
+		table.insert(others, string.format("%.2f", completesAt(other)))
+	end
+	model:SetAttribute("ExtraJobs", table.concat(others, ",")) -- completion times, for the panel
 	model:SetAttribute("UpgradeSpeed", data.Upgrades.Speed)
 	model:SetAttribute("UpgradeStorage", data.Upgrades.Storage)
 	model:SetAttribute("UpgradeLevel", data.Upgrades.Level)
@@ -280,8 +336,10 @@ local function outputPosition(machine: Machine, index: number): Vector3?
 	if point == nil then
 		return nil
 	end
-	local offset = (index - 1) - (capacity(machine.Data) - 1) / 2
-	return (point.CFrame * CFrame.new(offset * OUTPUT_SPACING, 0, 0)).Position
+	local places = capacity(machine.Data)
+	local offset = (index - 1) - (places - 1) / 2
+	local spacing = math.min(OUTPUT_SPACING, 6.6 / math.max(1, places - 1)) -- stay on the tray
+	return (point.CFrame * CFrame.new(offset * spacing, 0, 0)).Position
 end
 
 local removeOutput: (machine: Machine, uid: string) -> ()
@@ -322,37 +380,50 @@ function removeOutput(machine: Machine, uid: string)
 	publish(machine)
 end
 
--- Moves a finished job's result into Output. Safe to call any time.
-local function settle(machine: Machine)
-	local data = machine.Data
-	local job = data.Job
-	if job == nil or remaining(job) > 0 then
-		return
-	end
-	data.Job = nil
-	local result = { Uid = job.Result.Uid, Id = job.Result.Id }
-	table.insert(data.Output, result)
-	data.ResultSeq += 1
-	machine.LastResultId = result.Id
-	machine.Token += 1
-	spawnOutputs(machine)
-	publish(machine)
-	MachineService.JobFinished:Fire(machine.Player, { Uid = result.Uid, Id = result.Id }, job.Kind)
-end
+local settle: (machine: Machine) -> ()
 
--- One task.delay per running job; re-armed whenever the completion time changes.
+-- One task.delay for the job that finishes first; re-armed whenever a completion time changes.
 local function schedule(machine: Machine)
 	machine.Token += 1
-	local job = machine.Data.Job
-	if job == nil then
+	local soonest: number? = nil
+	for _, job in allJobs(machine.Data) do
+		soonest = math.min(soonest or math.huge, remaining(job))
+	end
+	if soonest == nil then
 		return
 	end
 	local token = machine.Token
-	task.delay(remaining(job) + 0.05, function()
+	task.delay(soonest + 0.05, function()
 		if machine.Token == token and machines[machine.Player] == machine then
 			settle(machine)
 		end
 	end)
+end
+
+-- Moves the results of all finished jobs into Output. Safe to call any time.
+function settle(machine: Machine)
+	local data = machine.Data
+	local running, done = {}, {}
+	for _, job in allJobs(data) do
+		table.insert(if remaining(job) > 0 then running else done, job)
+	end
+	if #done == 0 then
+		return
+	end
+	data.Job = table.remove(running, 1)
+	data.Extra = running
+	arrange(data)
+	for _, job in done do
+		table.insert(data.Output, { Uid = job.Result.Uid, Id = job.Result.Id })
+		data.ResultSeq += 1
+		machine.LastResultId = job.Result.Id
+	end
+	spawnOutputs(machine)
+	publish(machine)
+	schedule(machine)
+	for _, job in done do
+		MachineService.JobFinished:Fire(machine.Player, { Uid = job.Result.Uid, Id = job.Result.Id }, job.Kind)
+	end
 end
 
 ---------------------------------------------------------------------------------------------
@@ -366,15 +437,18 @@ local function isNear(machine: Machine, player: Player): boolean
 end
 
 -- Common checks before a job starts. Returns the machine or (nil, errorCode).
-local function readyToStart(player: Player, outputs: number): (Machine?, string?)
+local function readyToStart(player: Player, outputs: number, craft: boolean): (Machine?, string?)
 	local machine = machines[player]
 	if machine == nil then
 		return nil, MachineService.Errors.NoMachine
 	end
-	if machine.Data.Job ~= nil then
+	local data = machine.Data
+	local running = #allJobs(data)
+	if running >= slots(data) or (craft and data.Job ~= nil and data.Job.Kind ~= "Recycle") then
 		return nil, MachineService.Errors.Busy
 	end
-	if #machine.Data.Output + outputs > capacity(machine.Data) then
+	-- Every running job already owns a place on the tray.
+	if #data.Output + running + outputs > capacity(data) then
 		return nil, MachineService.Errors.OutputFull
 	end
 	if not isNear(machine, player) then
@@ -395,10 +469,14 @@ end
 local applyStoredSkip: (machine: Machine) -> ()
 
 local function startJob(machine: Machine, job: MachineJob)
-	machine.Data.Job = job
+	local list = allJobs(machine.Data)
+	table.insert(list, job)
+	machine.Data.Job = table.remove(list, 1)
+	machine.Data.Extra = list
+	arrange(machine.Data)
 	schedule(machine)
 	publish(machine)
-	if job.Duration >= 60 then
+	if job.Kind ~= "Recycle" then -- bought time waits for a craft (it is the main job)
 		applyStoredSkip(machine)
 	end
 end
@@ -407,7 +485,7 @@ function MachineService.Recycle(player: Player, uid: any): (boolean, string?)
 	if not Validate.IsUid(uid) then
 		return false, MachineService.Errors.InvalidArguments
 	end
-	local machine, err = readyToStart(player, 1)
+	local machine, err = readyToStart(player, 1, false)
 	if machine == nil then
 		return false, err
 	end
@@ -429,7 +507,7 @@ function MachineService.Recycle(player: Player, uid: any): (boolean, string?)
 		Kind = "Recycle",
 		Label = `Recycling {ItemConfig.GetDisplayName(record.Id)}`,
 		StartedAt = now(),
-		Duration = MachineService.DurationFor(player, MachineConfig.RecycleDuration, machine.Data),
+		Duration = MachineService.DurationFor(player, (MachineConfig.RecycleDurations :: any)[ItemConfig.GetRarity(record.Id) or "Common"], machine.Data),
 		Accelerated = 0,
 		Inputs = { record },
 		Result = { Uid = JunkService.NewUid(), Id = resultId },
@@ -442,7 +520,7 @@ function MachineService.Craft(player: Player, recipeId: any): (boolean, string?)
 	if recipe == nil then
 		return false, MachineService.Errors.UnknownRecipe
 	end
-	local machine, err = readyToStart(player, recipe.OutputAmount)
+	local machine, err = readyToStart(player, recipe.OutputAmount, true)
 	if machine == nil then
 		return false, err
 	end
@@ -487,7 +565,7 @@ function MachineService.Mythic(player: Player, uidA: any, uidB: any, uidC: any):
 	if uidA == uidB or uidA == uidC or uidB == uidC then
 		return false, MachineService.Errors.InvalidArguments -- one item cannot fill two slots
 	end
-	local machine, err = readyToStart(player, 1)
+	local machine, err = readyToStart(player, 1, true)
 	if machine == nil then
 		return false, err
 	end
@@ -914,6 +992,12 @@ function MachineService.Start()
 	assert(not started, "[MachineService] Start() called twice")
 	started = true
 
+	CosmeticsService.EquippedChanged:Connect(function(player: Player, category: string)
+		local machine = machines[player]
+		if category == "Machine" and machine ~= nil then
+			publish(machine)
+		end
+	end)
 	PlotService.PlotAssigned:Connect(function(player: Player)
 		MachineService.Load(player)
 	end)

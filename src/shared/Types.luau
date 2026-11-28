@@ -66,7 +66,8 @@ export type MachineUpgrades = {
 
 -- Saved per player in ProfileData.Machine.
 export type MachineData = {
-	Job: MachineJob?,
+	Job: MachineJob?, -- the main job: the craft / Wish Furnace, else the one done first
+	Extra: { MachineJob }?, -- the other running jobs (machine slots)
 	Output: { CarriedJunk }, -- finished items waiting on the output tray
 	Upgrades: MachineUpgrades,
 	BoostUntil: number, -- server time until which the temporary speed boost applies

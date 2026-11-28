@@ -17,6 +17,7 @@
 	"Equipped_<Category>". Nothing here changes any gameplay value.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -138,6 +139,49 @@ local function dress(player: Player)
 		pack.Parent = folder
 	end
 	player:SetAttribute("PackWorn", pack ~= nil or CosmeticsService.GetEquipped(player, "Backpack") ~= nil) -- items are inside
+	-- The aura: a trail on an invisible part welded to the torso.
+	if CosmeticsService.GetEquipped(player, "Aura") ~= nil then
+		local holder = Instance.new("Part")
+		holder.Name = "Aura"
+		holder.Size = Vector3.new(0.2, 0.2, 0.2)
+		holder.Transparency = 1
+		holder.CanCollide, holder.CanQuery, holder.CanTouch = false, false, false
+		holder.Massless = true
+		holder.CFrame = torso.CFrame
+		local colors = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 255, 200)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 190, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(175, 110, 255)),
+		})
+		for _, band in { { 1.1, 0.35 }, { -0.1, -0.75 }, { -1.3, -1.9 } } do
+			local high, low = Instance.new("Attachment"), Instance.new("Attachment")
+			high.Position, low.Position = Vector3.new(0, band[1], 0.7), Vector3.new(0, band[2], 0.7)
+			high.Parent, low.Parent = holder, holder
+			local trail = Instance.new("Trail")
+			trail.Attachment0, trail.Attachment1 = high, low
+			trail.Color = colors
+			trail.Transparency = NumberSequence.new(0.35, 1)
+			trail.WidthScale = NumberSequence.new(1, 0.2)
+			trail.Lifetime = 0.9
+			trail.LightEmission = 1
+			trail.FaceCamera = true
+			trail.Parent = holder
+		end
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Color = colors
+		sparks.Rate = 7
+		sparks.Lifetime = NumberRange.new(0.8, 1.4)
+		sparks.Speed = NumberRange.new(0.5, 1.5)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Size = NumberSequence.new(0.35, 0)
+		sparks.LightEmission = 1
+		sparks.Parent = holder
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = torso, holder
+		weld.Parent = holder
+		holder.Parent = folder
+	end
 	local titleId = CosmeticsService.GetEquipped(player, "Title")
 	local title = if titleId ~= nil then CosmeticsConfig.Get(titleId) else nil
 	if title ~= nil and head ~= nil and head:IsA("BasePart") then
@@ -158,6 +202,16 @@ local function dress(player: Player)
 		label.TextStrokeTransparency = 0.3
 		label.TextStrokeColor3 = Color3.fromRGB(24, 44, 86)
 		label.Parent = gui
+		local shimmer = Instance.new("UIGradient")
+		shimmer.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(215, 215, 225)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(215, 215, 225)),
+			ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(215, 215, 225)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 215, 225)),
+		})
+		shimmer.Parent = label
+		CollectionService:AddTag(shimmer, "TitleShimmer") -- animated by the clients
 		gui.Parent = folder
 	end
 	folder.Parent = character

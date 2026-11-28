@@ -342,8 +342,8 @@ function CraftTab.Mount(container: Frame, actions: Widgets.Actions, durationFor:
 			recipe.RequiredLevel
 		)
 
-		local busy = view.State == "Processing"
-		local full = #view.Output >= view.OutputCapacity
+		local busy = view.CraftBusy or view.SlotsUsed >= view.Slots
+		local full = #view.Output + view.SlotsUsed >= view.OutputCapacity
 		local ready = hasAll(recipe, have)
 		canStart = ready and not locked and not busy and not full
 		craftButton.BackgroundColor3 = if canStart then Theme.Colors.Accent else Theme.Colors.InkSoft

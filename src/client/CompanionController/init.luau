@@ -6,6 +6,7 @@
 	ANIMATE_RANGE of the camera are updated. Local only: nothing is sent to the server.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,7 +18,7 @@ local ANIMATE_RANGE = 160
 local SHARPNESS = 6
 local GROUND_DROP = 3 -- studs from the owner's root down to their feet
 
-type State = { Position: Vector3, Yaw: number, Phase: number }
+type State = { Position: Vector3, Yaw: number, Phase: number, Homes: { [BasePart]: CFrame } }
 local states: { [Model]: State } = {}
 
 local function ownerRoot(model: Model): BasePart?
@@ -26,6 +27,44 @@ local function ownerRoot(model: Model): BasePart?
 	local character = if owner ~= nil then owner.Character else nil
 	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
 	return if root ~= nil and root:IsA("BasePart") then root else nil
+end
+
+-- Moves the parts that have an "Anim" attribute (Services/Cosmetics/CosmeticModels), around
+-- the part's "Joint" (a point relative to the companion's pivot).
+local function animate(model: Model, state: State, t: number)
+	local pivot = model:GetPivot()
+	for _, part in model:GetChildren() do
+		local kind = part:GetAttribute("Anim")
+		if kind == nil or not part:IsA("BasePart") then
+			continue
+		end
+		local home = state.Homes[part]
+		if home == nil then
+			home = pivot:ToObjectSpace(part.CFrame)
+			state.Homes[part] = home
+		end
+		local offset = home :: CFrame
+		local order = part:GetAttribute("Order") or 0
+		local joint = part:GetAttribute("Joint") or Vector3.zero
+		local function around(turn: CFrame): CFrame
+			return CFrame.new(joint) * turn * CFrame.new(-joint) * offset
+		end
+		if kind == "Blink" then
+			part.Transparency = if t % 3.7 < 0.13 then 1 else 0
+			part.CFrame = pivot * offset
+		elseif kind == "Tail" then
+			part.CFrame = pivot * around(CFrame.Angles(math.sin(t * 2.1) * 0.08, math.sin(t * 3.2 - order * 0.55) * 0.07 * (order + 1), 0))
+		elseif kind == "Wave" then
+			part.CFrame = pivot * around(CFrame.Angles(math.sin(t * 2.6 + order * math.pi) * 0.3, 0, 0))
+		elseif kind == "Ear" then
+			local twitch = if (t + order) % 2.9 < 0.25 then math.sin(t * 40) * 0.18 else 0
+			part.CFrame = pivot * around(CFrame.Angles(0, 0, twitch))
+		elseif kind == "Orbit" then
+			part.CFrame = pivot * CFrame.new(0, math.sin(t * 2 + order * 2) * 0.25, 0) * CFrame.Angles(0, t * 1.4, 0) * offset
+		elseif kind == "Bounce" then
+			part.CFrame = pivot * CFrame.new(0, math.sin(t * 5) * 0.07, 0) * offset
+		end
+	end
 end
 
 local function step(dt: number)
@@ -46,7 +85,7 @@ local function step(dt: number)
 		local state = states[model]
 		local goal = (root.CFrame * CFrame.new(OFFSET)).Position - Vector3.new(0, GROUND_DROP, 0)
 		if state == nil then
-			state = { Position = goal, Yaw = 0, Phase = math.random() * 10 }
+			state = { Position = goal, Yaw = 0, Phase = math.random() * 10, Homes = {} }
 			states[model] = state
 			model.AncestryChanged:Connect(function()
 				if not model:IsDescendantOf(Workspace) then
@@ -73,11 +112,19 @@ local function step(dt: number)
 		local bob = if speed > 2 then math.abs(math.sin(s.Phase)) * 0.45 else math.sin(s.Phase) * 0.12 + 0.12
 		local tilt = if speed > 2 then math.sin(s.Phase) * 0.12 else 0
 		model:PivotTo(CFrame.new(s.Position + Vector3.new(0, bob, 0)) * CFrame.Angles(0, s.Yaw, tilt))
+		animate(model, s, os.clock())
 	end
 end
 
 function CompanionController.Start()
 	RunService.RenderStepped:Connect(step)
+	-- A band of light running over the titles of paid cosmetics.
+	RunService.Heartbeat:Connect(function()
+		local offset = Vector2.new((os.clock() * 0.6) % 2 - 1, 0)
+		for _, gradient in CollectionService:GetTagged("TitleShimmer") do
+			(gradient :: UIGradient).Offset = offset
+		end
+	end)
 end
 
 return CompanionController

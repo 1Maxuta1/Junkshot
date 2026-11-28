@@ -351,16 +351,16 @@ local function mountSettings()
 	screenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	screenGui.DisplayOrder = 8
 
-	local button = Window.HudButton("JunkshotSoundButton", "SOUND", Theme.Colors.Ice, UDim2.new(0, 66, 0, 38),
+	local button = Window.HudButton("JunkshotSoundButton", "SETTINGS", Theme.Colors.Ice, UDim2.new(0, 92, 0, 38),
 		UDim2.new(1, -81, 0, 46))
-	local window = Window.Mount(screenGui, "SoundWindow", "SOUND", { "SOUND" })
+	local window = Window.Mount(screenGui, "SoundWindow", "SETTINGS", { "SETTINGS" })
 	window.Root.Size = UDim2.fromScale(0.42, 0.55)
 
 	local function render()
 		if not window.IsOpen() then
 			return
 		end
-		local list = window.Content("SOUND")
+		local list = window.Content("SETTINGS")
 		Window.Clear(list)
 		local function volumeRow(order: number, title: string, key: string)
 			local value = (settings :: any)[key] :: number

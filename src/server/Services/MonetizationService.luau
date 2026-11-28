@@ -30,6 +30,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -201,9 +202,30 @@ local function verifyAllPasses(player: Player)
 	end
 end
 
+-- May this player be sold things that feed random results (MonetizationConfig.AllowedFor)?
+-- Stays unset (= hidden) until Roblox answers; API errors are retried while they stay.
+local function checkPolicy(player: Player)
+	local delays = MonetizationConfig.OwnershipRetries
+	local attempt = 0
+	while player.Parent == Players do
+		local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if ok and type(info) == "table" then
+			player:SetAttribute("PaidRandomAllowed", info.ArePaidRandomItemsRestricted == false)
+			return
+		end
+		attempt += 1
+		task.wait(delays[attempt] or MonetizationConfig.OwnershipRecheck)
+	end
+end
+
 function MonetizationService.Start()
 	assert(not started, "[MonetizationService] Start() called twice")
 	started = true
+
+	Players.PlayerAdded:Connect(checkPolicy)
+	for _, player in Players:GetPlayers() do
+		task.spawn(checkPolicy, player)
+	end
 
 	registerProducts()
 	MarketplaceService.ProcessReceipt = processReceipt -- the only assignment in the experience

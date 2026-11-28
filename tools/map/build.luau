@@ -2,8 +2,8 @@
 	Builds the JUNKSHOT Stage 1 map into src/map/Map.rbxm (Rojo syncs it to Workspace.Map).
 
 	Run from the project root:   lune run tools/map/build
-	Re-run after changing this file or Prefabs.luau. Edits made to Workspace.Map inside Studio
-	are overwritten by Rojo, so change the layout here.
+	WARNING: src/map/Map.rbxm now contains edits made by hand in Studio (2026-11-27). Building
+	again would throw them away, so it only runs with:  lune run tools/map/build --overwrite
 
 	Layout (top view, origin = center, ground top at y = 0 = the Baseplate's top)
 
@@ -25,6 +25,7 @@
 ]]
 
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local Prefabs = require("./Prefabs")
 local Plaza = require("./Plaza")
@@ -40,6 +41,10 @@ local C = Prefabs.Colors
 local Part = Prefabs.Part
 
 local OUTPUT = "src/map/Map.rbxm"
+
+if not table.find(process.args, "--overwrite") then
+	error("Map.rbxm has hand-made edits from Studio; add --overwrite to replace them", 0)
+end
 
 local PLAZA_RADIUS = 40
 local SPOKE_WIDTH = 12

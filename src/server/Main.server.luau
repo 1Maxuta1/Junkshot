@@ -130,6 +130,8 @@ if runDevTests or (RunService:IsStudio() and ServerScriptService:GetAttribute("D
 			return CarryService.AddJunk(player, arg)
 		elseif action == "Remaining" then
 			return MachineService.GetRemaining(player)
+		elseif action == "Boost" then -- the x2 machine buff, arg: minutes (default 30)
+			return MachineService.AddBoost(player, (arg or 30) * 60)
 		elseif action == "SpawnCreature" then
 			return WorldEventService.SpawnNow(nil, arg) -- arg: optional ground position
 		elseif action == "ClaimCreature" then

@@ -60,8 +60,12 @@
 
 ## Монетизация
 
-**Starter Pack** — Game Pass, 149 Robux. **Id сейчас 0 (заглушка): купить ничего нельзя, пока вы
-не вставите настоящий id.**
+Товары созданы 28.11.2026 и выставлены на продажу, id записаны в `Config/MonetizationConfig`:
+пропуски Starter Pack (149), Fast Machine (299), Aurora Pass (99, только внешний вид) и 10
+продуктов (FINISH 1–6 ч, три набора Klunks, Speed Boost). Цены меняются в Creator Hub. В странах с
+запретом платных случайных наград Klunks и ускорения скрыты (`PaidRandomAllowed`).
+
+**Starter Pack** — Game Pass, 149 Robux.
 
 | Награда | Тип | Как выдаётся |
 |---|---|---|

@@ -202,8 +202,8 @@ function MythicTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.Ta
 			odds.Text = "Fill all three slots. Rarer items give better odds!"
 		end
 
-		local busy = view.State == "Processing"
-		local full = #view.Output >= view.OutputCapacity
+		local busy = view.CraftBusy or view.SlotsUsed >= view.Slots
+		local full = #view.Output + view.SlotsUsed >= view.OutputCapacity
 		canStart = #inputIds == MachineConfig.MythicInputs and not busy and not full
 		startButton.AutoButtonColor = canStart
 		startButton.BackgroundTransparency = if canStart then 0 else 0.5

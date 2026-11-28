@@ -12,7 +12,15 @@ local MachineConfig = {
 	Tag = "RecyclingMachine", -- machine models carry this tag
 	TemplateName = "RecyclingMachine", -- ServerStorage.Assets.<TemplateName>
 
-	RecycleDuration = 30,
+	-- Recycling time by the rarity of the item put in.
+	RecycleDurations = {
+		Common = 30,
+		Uncommon = 2 * 60,
+		Rare = 5 * 60,
+		Epic = 10 * 60,
+		Legendary = 30 * 60,
+		Mythic = 60 * 60,
+	},
 	CraftDurations = {
 		Common = 60,
 		Uncommon = 5 * 60,
@@ -62,9 +70,11 @@ local MachineConfig = {
 		},
 		Level = {
 			DisplayName = "Machine Level",
-			Description = "Unlocks advanced recipes.",
+			Description = "Unlocks advanced recipes and adds a slot.",
+			-- Every level is also one more slot: that many jobs run at once (and one more item
+			-- fits on the tray). Only one of them can be a craft or the Wish Furnace.
 			Levels = {
-				{ Price = 0, Value = 1 }, -- machine level
+				{ Price = 0, Value = 1 }, -- machine level = number of slots
 				{ Price = 3000, Value = 2 },
 				{ Price = 15000, Value = 3 },
 			},
