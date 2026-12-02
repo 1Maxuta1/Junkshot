@@ -6,6 +6,8 @@
 	Flow
 	  - Every Interval seconds (only while players are on the server and no creature is out):
 	    pick a creature by Weight and a random VALID spawn point, build it, tell everyone.
+	    A creature with `Every` (Golden Fox) is never picked by weight: once per its period it
+	    replaces the next regular spawn.
 	  - The creature has a "Catch" ProximityPrompt (Custom style, drawn by UI/PickupPrompt).
 	    Triggered -> TryClaim.
 	  - First accepted claim wins: one random item of the creature's RewardRarity from the
@@ -171,7 +173,7 @@ end
 local function pickCreature(): (string?, any)
 	local total = 0
 	for _, creature in WorldEventConfig.Creatures do
-		if CreatureModels.Has(creature.Model) then
+		if creature.Weight > 0 and CreatureModels.Has(creature.Model) then
 			total += creature.Weight
 		end
 	end
@@ -180,7 +182,7 @@ local function pickCreature(): (string?, any)
 	end
 	local roll = math.random() * total
 	for key, creature in WorldEventConfig.Creatures do
-		if CreatureModels.Has(creature.Model) then
+		if creature.Weight > 0 and CreatureModels.Has(creature.Model) then
 			roll -= creature.Weight
 			if roll <= 0 then
 				return key, creature
@@ -358,11 +360,29 @@ function WorldEventService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastAttempt[player] = nil
 	end)
+	-- Scheduled creatures (an `Every` field): each is due once per its period and then takes the
+	-- place of the next regular spawn. The first one comes a full period after the server starts.
+	local dueAt: { [string]: number } = {}
+	for key, creature in WorldEventConfig.Creatures :: any do
+		if creature.Every ~= nil and CreatureModels.Has(creature.Model) then
+			dueAt[key] = os.clock() + creature.Every
+		end
+	end
 	task.spawn(function()
 		while true do
 			task.wait(WorldEventConfig.Interval)
 			if active == nil and #Players:GetPlayers() > 0 then
-				local ok, err = pcall(WorldEventService.SpawnNow)
+				local scheduled: string? = nil
+				for key, at in dueAt do
+					if os.clock() >= at then
+						scheduled = key
+						break
+					end
+				end
+				local ok, err = pcall(WorldEventService.SpawnNow, scheduled)
+				if ok and err ~= nil and scheduled ~= nil then
+					dueAt[scheduled] = os.clock() + (WorldEventConfig.Creatures :: any)[scheduled].Every
+				end
 				if not ok then
 					warn(`[WorldEventService] spawn failed: {tostring(err)}`)
 				end

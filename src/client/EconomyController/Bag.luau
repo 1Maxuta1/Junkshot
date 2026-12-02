@@ -31,6 +31,7 @@ local ItemValue = require(ReplicatedStorage.Shared.Util.ItemValue)
 local KlunksFormat = require(ReplicatedStorage.Shared.Util.KlunksFormat)
 
 local NotifyController = require(script.Parent.Parent.NotifyController)
+local Locker = require(script.Parent.Parent.UI.Locker)
 local Preview = require(script.Parent.Parent.UI.Preview)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Window)
@@ -327,7 +328,7 @@ function Bag.Mount(screenGui: ScreenGui, source: any): Bag
 	layout.Parent = chipRow
 	local chips: { [string]: TextButton } = {}
 	for index, name in FILTERS do
-		local chip = Window.SmallButton(chipRow, name, Theme.Colors.InkSoft, UDim2.new(1 / #FILTERS - 0.013, 0, 1, 0))
+		local chip = Window.SmallButton(chipRow, name, Theme.Colors.InkSoft, UDim2.new(1 / (#FILTERS + 1) - 0.013, 0, 1, 0))
 		chip.LayoutOrder = index
 		chip.Activated:Connect(function()
 			filter = name
@@ -335,6 +336,27 @@ function Bag.Mount(screenGui: ScreenGui, source: any): Bag
 		end)
 		chips[name] = chip
 	end
+
+	-- COSMETICS: what you bought, to put on or take off (UI/Locker).
+	local locker = Window.Mount(screenGui, "LockerWindow", "MY COSMETICS", { "COSMETICS" })
+	local function renderLocker()
+		if locker.IsOpen() then
+			local list = locker.Content("COSMETICS")
+			Window.Clear(list)
+			Locker.Render(list, true)
+		end
+	end
+	local wardrobe = Window.SmallButton(chipRow, "COSMETICS", Color3.fromRGB(170, 80, 235), UDim2.new(1 / (#FILTERS + 1) - 0.013, 0, 1, 0))
+	wardrobe.LayoutOrder = #FILTERS + 1
+	wardrobe.Activated:Connect(function()
+		locker.Open(nil, false)
+		task.defer(renderLocker) -- the list needs its size first
+	end)
+	Players.LocalPlayer.AttributeChanged:Connect(function(name: string)
+		if name == "CosmeticsOwned" or string.sub(name, 1, 9) == "Equipped_" then
+			renderLocker()
+		end
+	end)
 
 	-- The picture of the item flies to the other side (the server moves the real one).
 	local function fly(cell: Cell, target: Pane)
@@ -381,9 +403,9 @@ function Bag.Mount(screenGui: ScreenGui, source: any): Bag
 		local cellSize = if small then UDim2.fromOffset(70, 74) else UDim2.fromOffset(88, 96)
 		hands.Grid.CellSize, chest.Grid.CellSize = cellSize, cellSize
 		plate.Size = UDim2.new(1, 0, 0, if small then 46 else 54)
-		plate.Position = UDim2.fromOffset(0, if small then 34 else 42)
-		body.Position = UDim2.fromOffset(0, if small then 86 else 104)
-		body.Size = UDim2.new(1, 0, 1, if small then -136 else -158)
+		plate.Position = UDim2.fromOffset(0, if small then 46 else 48) -- below the X button
+		body.Position = UDim2.fromOffset(0, if small then 98 else 110)
+		body.Size = UDim2.new(1, 0, 1, if small then -148 else -164)
 
 		local here = atBase()
 		local carried = source.Carried()

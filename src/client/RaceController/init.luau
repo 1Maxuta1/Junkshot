@@ -15,6 +15,10 @@ local RaceConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Ra
 
 local Theme = require(script.Parent.UI.Theme)
 local NotifyController = require(script.Parent.NotifyController)
+local UpgradeReveal = require(script.Parent.UI.UpgradeReveal)
+local Remotes = require(game:GetService("ReplicatedStorage").Shared.Remotes)
+local GameConfig = require(game:GetService("ReplicatedStorage").Shared.Config.GameConfig)
+local JunkFactory = require(game:GetService("ReplicatedStorage").Shared.Util.JunkFactory)
 
 local RaceController = {}
 
@@ -66,6 +70,87 @@ local function boardTexts(): (string, string, string)
 		return "LIVE", "RACE!", "Watch it at the Raceway"
 	end
 	return "NEXT RACE", clock(left), "Bring your own vehicle. Tap the board"
+end
+
+-- The countdown on the signs at the raceway: under the gate sign and on the records board.
+local function updateRaceway()
+	local map = Workspace:FindFirstChild("Map")
+	local zone = if map ~= nil then map:FindFirstChild("RaceZone") else nil
+	if zone == nil then
+		return
+	end
+	local state = Workspace:GetAttribute("RaceState")
+	local startsAt = Workspace:GetAttribute("RaceStartsAt")
+	local left = if type(startsAt) == "number" then startsAt - Workspace:GetServerTimeNow() else 0
+	local text = if state == "Open" then `JOIN NOW!  ·  {clock(left)}`
+		elseif state == "Countdown" or state == "Racing" then "LIVE  ·  RACE!"
+		else `NEXT RACE  ·  {clock(left)}`
+	local entrance = zone:FindFirstChild("Entrance")
+	if entrance ~= nil then
+		for _, label in entrance:GetDescendants() do
+			if label:IsA("TextLabel") and label.Name == "Subtitle" then
+				label.Text = text
+			end
+		end
+	end
+	for _, face in CollectionService:GetTagged("RaceBoard") do
+		for _, records in face:GetDescendants() do
+			local gui = records.Parent
+			if records:IsA("TextLabel") and records.Name == "Subtitle" and gui ~= nil then
+				records.Size = UDim2.fromScale(0.92, 0.5) -- room for the countdown below the times
+				local timer = gui:FindFirstChild("Timer")
+				if timer == nil then
+					local label = Instance.new("TextLabel")
+					label.Name = "Timer"
+					label.Position = UDim2.fromScale(0.04, 0.82)
+					label.Size = UDim2.fromScale(0.92, 0.15)
+					label.BackgroundTransparency = 1
+					label.Font = Enum.Font.FredokaOne
+					label.TextColor3 = Color3.fromRGB(255, 210, 60)
+					label.TextScaled = true
+					label.Parent = gui
+					timer = label
+				end
+				(timer :: TextLabel).Text = text
+			end
+		end
+	end
+end
+
+-- The finish screen in the style of purchases and upgrades: a trophy of your place, the prize.
+local PLACE_COLORS = { Color3.fromRGB(255, 200, 50), Color3.fromRGB(205, 215, 232), Color3.fromRGB(214, 130, 70) }
+local function ordinal(place: number): string
+	return if place == 1 then "1ST" elseif place == 2 then "2ND" elseif place == 3 then "3RD" else `{place}TH`
+end
+local function showResult(result: any)
+	local place = result.Place :: number
+	local color = PLACE_COLORS[place] or Color3.fromRGB(110, 180, 255)
+	local model = JunkFactory.Build(if place <= 3 then "golden_trophy" else "dented_trophy", "World")
+	if model == nil then
+		return
+	end
+	if place == 2 or place == 3 then -- silver and bronze cups: re-tint the gold
+		for _, piece in model:GetDescendants() do
+			if piece:IsA("BasePart") then
+				local h, s, v = piece.Color:ToHSV()
+				if h > 0.08 and h < 0.17 and s > 0.4 then
+					local th, ts = color:ToHSV()
+					piece.Color = Color3.fromHSV(th, if place == 2 then 0.08 else ts, v)
+				end
+			end
+		end
+	end
+	local seconds = (result.TimeMs or 0) / 1000
+	UpgradeReveal.Sparks(localPlayer, color)
+	UpgradeReveal.Show({
+		Model = model,
+		Head = `{ordinal(place)} PLACE!`,
+		Name = `+{result.Prize} {GameConfig.Klunks.Symbol}`,
+		Detail = string.format("%d:%05.2f  ·  %d racers", seconds // 60, seconds % 60, result.Racers or 1)
+			.. (if result.Best then "  ·  NEW PERSONAL BEST!" else ""),
+		Color = color,
+		Seconds = 6,
+	})
 end
 
 local updateBoards: () -> ()
@@ -182,6 +267,7 @@ local function mount()
 		if os.clock() - lastBoard >= 1 then
 			lastBoard = os.clock()
 			updateBoards()
+			updateRaceway()
 		end
 		local state = Workspace:GetAttribute("RaceState")
 		local now = Workspace:GetServerTimeNow()
@@ -224,6 +310,11 @@ local function mount()
 end
 
 function RaceController.Start()
+	Remotes.GetEvent("RaceFx").OnClientEvent:Connect(function(result: any)
+		if type(result) == "table" and type(result.Place) == "number" then
+			showResult(result)
+		end
+	end)
 	task.spawn(mount)
 end
 

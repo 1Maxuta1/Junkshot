@@ -5,7 +5,8 @@
 
 	Durations are seconds BEFORE upgrades/boosts (see MachineService.DurationFor):
 	  final = base * Speed upgrade multiplier * permanent pass multiplier * active boost multiplier
-	Mythic Crafting is always exactly MythicDuration (only clicks / instant finish shorten it).
+	Mythic Crafting takes MythicDuration; only the Fast Machine pass and the speed boost change it
+	at the start (not the Speed upgrade). Clicks, bought time and the Golden Wrench shorten it.
 ]]
 
 local MachineConfig = {

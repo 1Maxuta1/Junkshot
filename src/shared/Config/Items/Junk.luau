@@ -151,11 +151,47 @@ return {
 		part(Block, V(2.1, 0.25, 2.1), rgb(120, 85, 50), Enum.Material.Wood, V(0, -0.6, 0)),
 	}),
 
-	def("old_boot", "Old Boot", 7, {
-		part(Block, V(1.1, 0.4, 2.4), rgb(60, 40, 25), Enum.Material.Slate),
-		part(Block, V(1.0, 1.5, 1.1), rgb(110, 72, 38), Enum.Material.Fabric, V(0, 0.95, 0.55)),
-		part(Block, V(1.0, 0.8, 1.2), rgb(110, 72, 38), Enum.Material.Fabric, V(0, 0.6, -0.55)),
-	}),
+	def("old_boot", "Old Boot", 7, (function()
+		-- A worn leather work boot: a rounded scuffed toe cap, the sole come loose at the front
+		-- ("talking boot"), a stacked heel, welt stitching, laces through brass eyelets with one
+		-- end hanging, the tongue sticking out, a padded collar, a pull loop, a patch and mud.
+		local leather, leatherDark, scuff = rgb(112, 70, 40), rgb(78, 48, 28), rgb(150, 104, 66)
+		local rubber, lace, brass, mud = rgb(40, 35, 32), rgb(214, 196, 150), rgb(176, 150, 90), rgb(92, 74, 52)
+		local parts = {
+			part(Block, V(1.0, 0.7, 1.5), leather, M.Leather, V(0, -0.12, -0.2)), -- foot (root)
+			B.at(Block, V(0.98, 0.42, 1.0), leather, M.Leather, CFrame.new(0, 0.18, -0.42) * CFrame.Angles(math.rad(-18), 0, 0)), -- instep
+			part(Ball, V(1.0, 0.78, 1.05), leatherDark, M.Leather, V(0, -0.14, -1.0)), -- toe cap
+			part(Ball, V(0.5, 0.3, 0.4), scuff, M.Leather, V(0.15, 0.05, -1.32)), -- scuffed toe
+			part(Block, V(1.0, 1.5, 0.95), leather, M.Leather, V(0, 0.62, 0.62), V(4, 0, 0)), -- shaft
+			part(Block, V(1.1, 0.18, 1.04), leatherDark, M.Leather, V(0, 1.4, 0.66), V(4, 0, 0)), -- padded collar
+			part(Block, V(0.08, 0.3, 0.18), leatherDark, M.Leather, V(0, 1.55, 1.12)), -- pull loop
+			part(Block, V(0.48, 1.1, 0.1), scuff, M.Leather, V(0, 1.0, 0.1), V(-14, 0, 0)), -- tongue
+			-- sole: welt with stitching, rubber sole, stacked heel, loose front flapping open
+			part(Block, V(1.14, 0.1, 1.9), leatherDark, M.Leather, V(0, -0.47, 0.15)),
+			part(Block, V(1.16, 0.03, 1.9), lace, M.Fabric, V(0, -0.43, 0.15)),
+			part(Block, V(1.12, 0.18, 1.9), rubber, M.Rubber, V(0, -0.6, 0.15)),
+			part(Block, V(1.08, 0.36, 0.72), rubber, M.Rubber, V(0, -0.58, 0.8)),
+			part(Block, V(1.1, 0.06, 0.74), leatherDark, M.Leather, V(0, -0.42, 0.8)),
+			B.at(Block, V(1.08, 0.14, 0.95), rubber, M.Rubber, CFrame.new(0, -0.62, -0.8) * CFrame.Angles(math.rad(14), 0, 0) * CFrame.new(0, 0, -0.42)),
+			-- a patch sewn on the side, mud on the sole
+			part(Block, V(0.04, 0.34, 0.42), rgb(70, 92, 60), M.Fabric, V(0.51, 0.3, 0.55), V(0, 0, 4)),
+			part(Ball, V(0.3, 0.16, 0.5), mud, M.Slate, V(-0.4, -0.66, 0.3)),
+			part(Ball, V(0.22, 0.12, 0.3), mud, M.Slate, V(0.35, -0.7, -0.3)),
+		}
+		-- eyelets and crossed laces up the front of the shaft and the instep
+		for i = 0, 4 do
+			local y, z = -0.05 + i * 0.32, 0.12 - math.max(0, 1 - i) * 0.28
+			for _, x in { -0.3, 0.3 } do
+				table.insert(parts, part(Cylinder, V(0.04, 0.1, 0.1), brass, M.Metal, V(x, y, z - 0.04), V(0, 90, 0)))
+			end
+			if i < 4 then
+				table.insert(parts, part(Block, V(0.66, 0.05, 0.04), lace, M.Fabric, V(0, y + 0.16, z - 0.07), V(0, 0, if i % 2 == 0 then 24 else -24)))
+			end
+		end
+		B.join(parts, B.path({ V(0.3, 1.25, 0.05), V(0.45, 1.05, -0.12), V(0.55, 0.6, -0.15), V(0.6, 0.3, -0.05) }, 0.05, lace, M.Fabric))
+		B.join(parts, B.path({ V(-0.3, 1.25, 0.05), V(-0.2, 1.42, -0.1), V(0.05, 1.45, -0.08) }, 0.05, lace, M.Fabric))
+		return parts
+	end)()),
 
 	def("rubber_duck", "Rubber Duck", 5, {
 		part(Ball, V(1.8, 1.8, 1.8), rgb(255, 214, 0), Enum.Material.SmoothPlastic),
@@ -182,12 +218,50 @@ return {
 		part(Cylinder, V(0.3, 1.5, 1.5), rgb(90, 110, 90), Enum.Material.CorrodedMetal, V(-1.4, 0, 0)),
 	}),
 
-	def("car_battery", "Car Battery", 4, {
-		part(Block, V(1.9, 1.2, 1.1), rgb(30, 90, 200), Enum.Material.Plastic),
-		part(Block, V(1.9, 0.2, 1.1), rgb(20, 60, 140), Enum.Material.Plastic, V(0, 0.65, 0)),
-		part(Block, V(0.3, 0.3, 0.3), rgb(220, 40, 40), Enum.Material.Metal, V(-0.55, 0.9, 0)),
-		part(Block, V(0.3, 0.3, 0.3), rgb(30, 30, 30), Enum.Material.Metal, V(0.55, 0.9, 0)),
-	}),
+	def("car_battery", "Car Battery", 4, (function()
+		-- A used car battery: dark case with a blue label band and ribbed ends, a stepped lid with
+		-- six vent caps, lead posts under red (+) and black (-) covers, a cut cable still clamped
+		-- to each, a carrying strap, a charge eye and white-green crust on the plus post.
+		local case, caseDark, blue, lead = rgb(44, 48, 56), rgb(30, 32, 38), rgb(30, 90, 200), rgb(150, 154, 160)
+		local red, black, white = rgb(220, 44, 44), rgb(26, 26, 30), rgb(236, 238, 242)
+		local parts = {
+			part(Block, V(1.9, 1.1, 1.1), case, M.Plastic, V(0, -0.05, 0)), -- case (root)
+			part(Block, V(1.94, 0.08, 1.14), caseDark, M.Plastic, V(0, -0.58, 0)), -- foot rim
+			part(Block, V(1.92, 0.56, 1.12), blue, M.SmoothPlastic, V(0, -0.02, 0)), -- label band
+			part(Block, V(0.9, 0.08, 0.02), white, M.SmoothPlastic, V(-0.3, 0.1, -0.565)), -- printed lines
+			part(Block, V(0.6, 0.05, 0.02), white, M.SmoothPlastic, V(-0.45, -0.04, -0.565)),
+			part(Block, V(0.3, 0.3, 0.02), rgb(255, 200, 40), M.SmoothPlastic, V(0.6, 0.0, -0.565), V(0, 0, 45)), -- warning sign
+			part(Block, V(1.96, 0.12, 1.16), caseDark, M.Plastic, V(0, 0.56, 0)), -- lid
+			part(Block, V(1.1, 0.1, 0.5), case, M.Plastic, V(0, 0.66, -0.15)), -- raised vent strip
+			part(Cylinder, V(0.03, 0.16, 0.16), rgb(80, 220, 110), M.Glass, V(0.32, 0.72, 0.28), UPRIGHT), -- charge eye
+		}
+		for i = 0, 5 do
+			table.insert(parts, part(Cylinder, V(0.06, 0.13, 0.13), black, M.Plastic, V(-0.45 + i * 0.18, 0.73, -0.15), UPRIGHT))
+		end
+		for _, x in { -0.98, 0.98 } do -- ribbed ends
+			for i = -1, 1 do
+				table.insert(parts, part(Block, V(0.04, 0.9, 0.08), caseDark, M.Plastic, V(x, -0.05, i * 0.32)))
+			end
+		end
+		for _, post in { { -0.7, red }, { 0.7, black } } do
+			local x, color = post[1] :: number, post[2] :: Color3
+			table.insert(parts, part(Cylinder, V(0.2, 0.2, 0.2), lead, M.Metal, V(x, 0.72, 0.28), UPRIGHT)) -- post
+			table.insert(parts, part(Block, V(0.32, 0.14, 0.3), color, M.Plastic, V(x, 0.84, 0.28))) -- clamp
+			table.insert(parts, part(Cylinder, V(0.04, 0.12, 0.12), lead, M.Metal, V(x, 0.84, 0.13), V(0, 90, 0))) -- clamp bolt
+			B.join(parts, B.path({ V(x, 0.86, 0.43), V(x * 1.05, 0.9, 0.7), V(x * 1.25, 0.6, 0.85), V(x * 1.35, 0.2, 0.8) }, 0.12, color, M.Rubber))
+			table.insert(parts, part(Cylinder, V(0.04, 0.08, 0.08), rgb(214, 128, 70), M.Metal, V(x * 1.36, 0.12, 0.8), UPRIGHT)) -- cut copper
+		end
+		-- + and - signs on the lid
+		table.insert(parts, part(Block, V(0.2, 0.02, 0.05), red, M.SmoothPlastic, V(-0.4, 0.63, 0.35)))
+		table.insert(parts, part(Block, V(0.05, 0.02, 0.2), red, M.SmoothPlastic, V(-0.4, 0.63, 0.35)))
+		table.insert(parts, part(Block, V(0.2, 0.02, 0.05), white, M.SmoothPlastic, V(0.4, 0.63, 0.35)))
+		-- crust on the plus post
+		table.insert(parts, part(Ball, V(0.18, 0.1, 0.16), rgb(206, 236, 210), M.Sand, V(-0.6, 0.79, 0.38)))
+		table.insert(parts, part(Ball, V(0.12, 0.08, 0.12), rgb(150, 210, 170), M.Sand, V(-0.82, 0.78, 0.2)))
+		-- a carrying strap lying across the lid
+		B.join(parts, B.path({ V(-0.98, 0.3, -0.35), V(-0.9, 0.66, -0.38), V(-0.3, 0.78, -0.42), V(0.3, 0.78, -0.42), V(0.9, 0.66, -0.38), V(0.98, 0.3, -0.35) }, 0.07, black, M.Plastic))
+		return parts
+	end)()),
 
 	def("gear_wheel", "Gear Wheel", 6, {
 		part(Cylinder, V(0.5, 2.4, 2.4), rgb(255, 170, 40), Enum.Material.Metal, nil, UPRIGHT),

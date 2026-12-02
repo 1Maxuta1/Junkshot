@@ -27,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local CarryService = require(script.Parent.CarryService)
@@ -42,6 +43,9 @@ local INVITE_SECONDS = 30
 local CHANGE_LOCK = 2
 local LOCK_SECONDS = 3
 local MAX_ITEMS = 9
+
+-- (a: Player, b: Player, moved: boolean) after a successful swap; moved = something changed hands.
+TradeService.Completed = Signal.new()
 
 TradeService.LockSeconds = LOCK_SECONDS
 TradeService.ChangeLock = CHANGE_LOCK
@@ -291,6 +295,15 @@ function TradeService.SetReady(player: Player, ready: boolean): (boolean, string
 			end
 			local ok, code = execute(session)
 			close(session, if ok then "Trade complete!" else (FAIL_TEXT[code or ""] or "Trade cancelled"))
+			if ok then
+				local moved = false
+				for _, offer in session.Offers do
+					if #offer.Uids > 0 or offer.Klunks > 0 then
+						moved = true
+					end
+				end
+				TradeService.Completed:Fire(session.A, session.B, moved)
+			end
 		end)
 	end
 	return true, nil

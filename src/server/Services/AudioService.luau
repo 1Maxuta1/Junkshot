@@ -2,8 +2,8 @@
 --[[
 	AudioService: the server side of sound (Config/AudioConfig).
 
-	  Settings  each player's music / effects volume and mute, saved in
-	            profile.Data.Settings.Audio = { Music, Sfx, Muted } and published as the Player
+	  Settings  each player's music / effects volume and mute (and the Graphics and Knockdown
+	            options), saved in profile.Data.Settings.Audio = { Music, Sfx, Muted, ... } and published as the Player
 	            attribute "AudioSettings" (JSON). The client changes them through SaveSettings;
 	            only numbers in [0, 1] and a boolean are accepted.
 	  Cues      short sounds for big moments, sent only to the player concerned (AudioCue):
@@ -61,7 +61,9 @@ end
 local function publish(player: Player)
 	local audio = settingsOf(player)
 	if audio ~= nil then
-		player:SetAttribute("AudioSettings", HttpService:JSONEncode({ Music = audio.Music, Sfx = audio.Sfx, Muted = audio.Muted, Graphics = audio.Graphics }))
+		player:SetAttribute("AudioSettings", HttpService:JSONEncode({ Music = audio.Music, Sfx = audio.Sfx, Muted = audio.Muted, Graphics = audio.Graphics, Knockdown = audio.Knockdown }))
+		-- Read by ThrowService on every hit (false = this player never knocks or gets knocked down).
+		player:SetAttribute("Knockdown", audio.Knockdown)
 	end
 end
 
@@ -85,6 +87,9 @@ function AudioService.SaveSettings(player: Player, settings: any): boolean
 	audio.Muted = muted
 	if settings.Graphics == "Auto" or settings.Graphics == "Lite" or settings.Graphics == "Full" then
 		audio.Graphics = settings.Graphics
+	end
+	if type(settings.Knockdown) == "boolean" then
+		audio.Knockdown = settings.Knockdown
 	end
 	publish(player)
 	return true

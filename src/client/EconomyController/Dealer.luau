@@ -6,7 +6,8 @@
 	            SELL sells the selection, SELL ALL sells everything sellable (tap twice to
 	            confirm). The total shown uses the same prices as the server (Util/ItemValue).
 	  SHOP      Config/ShopConfig entries by category; locked ones show the level they need.
-	  UPGRADES  Config/PlayerUpgrades with current -> next effect and price.
+	  UPGRADES  cards like the chest: three rows of Robux offers (machine boosts, walk boosts, the
+	            +20% pass and Klunks), then Config/PlayerUpgrades (level, dots, now -> next, price).
 	Every action sends only ids plus a fresh request id; the server decides the result.
 ]]
 
@@ -25,6 +26,9 @@ local ItemValue = require(ReplicatedStorage.Shared.Util.ItemValue)
 local BackpackModels = require(ReplicatedStorage.Shared.Util.BackpackModels)
 local KlunksFormat = require(ReplicatedStorage.Shared.Util.KlunksFormat)
 
+local ItemCell = require(script.Parent.Parent.UI.ItemCell)
+local NotifyController = require(script.Parent.Parent.NotifyController)
+local ShopArt = require(script.Parent.Parent.UI.ShopArt)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local UpgradeModels = require(script.Parent.Parent.UI.UpgradeModels)
 local Window = require(script.Parent.Window)
@@ -46,10 +50,19 @@ export type Dealer = {
 local Dealer = {}
 
 local CONFIRM_SECONDS = 3
--- The Robux offers shown on top of the UPGRADES tab, in this order.
-local ROBUX_OFFERS = {
-	{ Pass = "FastMachine" }, { Product = "SpeedBoost" }, { Pass = "StarterPack" }, { Pass = "AuroraPass" },
-	{ Product = "Klunks5k" }, { Product = "Klunks25k" }, { Product = "Klunks100k" },
+-- The Robux offers on top of the UPGRADES tab: one row each (everything else is in the R$ shop).
+local ROBUX_ROWS = {
+	{ { Product = "SpeedBoost" }, { Product = "SpeedBoost3h" }, { Product = "SpeedBoost12h" } }, -- machine x2: 30 min, 3 h, 12 h
+	{ { Product = "WalkBoost30m" }, { Product = "WalkBoost3h" }, { Product = "WalkBoost12h" } }, -- walk boost: 30 min, 3 h, 12 h
+	{ { Pass = "FastMachine" }, { Product = "Klunks5k" }, { Product = "Klunks25k" }, { Product = "Klunks100k" } }, -- +20% pass, money
+}
+
+-- Card colour of each upgrade (UPGRADES tab).
+local UPGRADE_COLORS: { [string]: Color3 } = {
+	CarryCapacity = Color3.fromRGB(255, 150, 50),
+	WalkSpeed = Color3.fromRGB(80, 190, 255),
+	PickupRange = Color3.fromRGB(120, 210, 90),
+	Haggler = Color3.fromRGB(255, 200, 50),
 }
 
 local function newRequestId(): string
@@ -117,24 +130,35 @@ function Dealer.Mount(screenGui: ScreenGui, source: Source): Dealer
 		Window.Clear(list)
 		local entries = sellableEntries()
 		local present: { [string]: boolean } = {}
-		local count, total = 0, 0
-		for index, entry in entries do
-			present[entry.Uid] = true
-			local rarity = ItemConfig.GetRarity(entry.Id) or "Common"
-			local priceText = if entry.Price > 0 then KlunksFormat.Format(entry.Price) else "not for sale"
-			local row = Window.Row(list, index, ItemConfig.GetDisplayName(entry.Id), `{rarity}  ·  {entry.Where}  ·  {priceText}`, entry.Id)
-			if entry.Price > 0 then
-				local isSelected = selected[entry.Uid] == true
-				local toggle = Window.SmallButton(row.Right, if isSelected then "SELECTED" else "SELECT",
-					if isSelected then Theme.Colors.Success else Theme.Colors.InkSoft, UDim2.new(0, 110, 0, 40))
-				toggle.Activated:Connect(function()
-					selected[entry.Uid] = if selected[entry.Uid] then nil else true
-					renderSell()
-				end)
-				if isSelected then
-					row.Frame.BackgroundColor3 = Color3.fromRGB(220, 248, 226)
+		local function updateSummary()
+			local count, total = 0, 0
+			for _, entry in entries do
+				if selected[entry.Uid] and entry.Price > 0 then
 					count += 1
 					total += entry.Price
+				end
+			end
+			local bonus = bonusOf(total)
+			summary.Text = `{count} selected  ·  you get {KlunksFormat.Format(total + bonus)}` .. (if bonus > 0 then `  (+{KlunksFormat.Format(bonus)} Haggler)` else "")
+			sellButton.AutoButtonColor = count > 0
+		end
+		if #entries == 0 then
+			Window.Header(list, 1, "Your hands are empty - bring items from the yard or your chest!")
+		else
+			Window.Header(list, 1, "IN YOUR HANDS  ·  tap items to select them")
+			local grid = ItemCell.Grid(list, 2, screenGui.AbsoluteSize.Y < 500)
+			for index, entry in entries do
+				present[entry.Uid] = true
+				local forSale = entry.Price > 0
+				local cell = ItemCell.New(grid, index, entry.Id, if forSale then KlunksFormat.Format(entry.Price) else "NOT FOR SALE",
+					if forSale then nil else Color3.fromRGB(190, 196, 210))
+				cell.SetSelected(selected[entry.Uid] == true)
+				if forSale then
+					cell.Root.Activated:Connect(function()
+						selected[entry.Uid] = if selected[entry.Uid] then nil else true
+						cell.SetSelected(selected[entry.Uid] == true)
+						updateSummary()
+					end)
 				end
 			end
 		end
@@ -143,12 +167,7 @@ function Dealer.Mount(screenGui: ScreenGui, source: Source): Dealer
 				selected[uid] = nil
 			end
 		end
-		if #entries == 0 then
-			Window.Header(list, 1, "Your hands are empty - bring items from the yard or your chest!")
-		end
-		local bonus = bonusOf(total)
-		summary.Text = `{count} selected  ·  you get {KlunksFormat.Format(total + bonus)}` .. (if bonus > 0 then `  (+{KlunksFormat.Format(bonus)} Haggler)` else "")
-		sellButton.AutoButtonColor = count > 0
+		updateSummary()
 		sellLabel.Text = "SELL"
 		if os.clock() > confirmUntil then
 			sellAllLabel.Text = "SELL ALL"
@@ -210,28 +229,39 @@ function Dealer.Mount(screenGui: ScreenGui, source: Source): Dealer
 		Window.Clear(list)
 		local balance = source.Balance()
 		local level = playerLevel()
+		local capacity = Players.LocalPlayer:GetAttribute("CarryMax")
+		local handsFull = #source.Carried() >= (if type(capacity) == "number" then capacity else GameConfig.Carry.MaxJunk)
+		local small = screenGui.AbsoluteSize.Y < 500
 		local order = 0
+		if handsFull then
+			order += 1
+			Window.Header(list, order, "Your hands are full - sell or store something to buy")
+		end
 		for _, category in ShopConfig.Categories do
 			order += 1
 			Window.Header(list, order, string.upper(category))
-			for _, entry in ShopConfig.Entries do
+			order += 1
+			local grid = ItemCell.Grid(list, order, small)
+			for index, entry in ShopConfig.Entries do
 				if entry.Category == category then
-					order += 1
 					local price = ItemValue.ShopPrice(entry)
 					local required = entry.RequiredLevel or 1
-					local rarity = ItemConfig.GetRarity(entry.ItemId) or "Common"
-					local row = Window.Row(list, order, ItemConfig.GetDisplayName(entry.ItemId),
-						`{rarity}  ·  sells for {KlunksFormat.Format(ItemValue.SellPrice(entry.ItemId))}`, entry.ItemId)
 					local locked = level < required
 					local affordable = balance >= price
-					local text = if locked then `LV {required}` else `BUY {KlunksFormat.Format(price)}`
-					local color = if locked or not affordable then Theme.Colors.InkSoft else Theme.Colors.Success
-					local button = Window.SmallButton(row.Right, text, color, UDim2.new(0, 140, 0, 40))
-					if not locked then
-						button.Activated:Connect(function()
+					local cell = ItemCell.New(grid, index, entry.ItemId, KlunksFormat.Format(price),
+						if affordable then nil else Color3.fromRGB(255, 110, 100))
+					cell.SetLocked(if locked then `LV {required}` elseif handsFull then "HANDS FULL" else nil)
+					cell.Root.Activated:Connect(function()
+						if locked then
+							NotifyController.Show(`Reach level {required} to buy this`, "Info")
+						elseif handsFull then
+							NotifyController.Show("Your hands are full - sell or store something first", "Warning")
+						elseif not affordable then
+							NotifyController.Show("Not enough money", "Warning")
+						else
 							Remotes.GetEvent("ShopBuy"):FireServer(newRequestId(), entry.Id)
-						end)
-					end
+						end
+					end)
 				end
 			end
 		end
@@ -242,24 +272,40 @@ function Dealer.Mount(screenGui: ScreenGui, source: Source): Dealer
 		Window.Clear(list)
 		local balance = source.Balance()
 		local level = playerLevel()
+		-- Cards in the chest look (UI/ItemCell.Card); smaller on short screens (phones).
+		local small = screenGui.AbsoluteSize.Y < 500
+		local cardSize = if small then UDim2.fromOffset(118, 158) else UDim2.fromOffset(150, 200)
+
+		-- Robux offers first, one row per group.
 		Window.Header(list, 0, "ROBUX")
-		for index, offer in ROBUX_OFFERS do
-			local isPass = offer.Pass ~= nil
-			local item: any = if isPass then (MonetizationConfig.GamePasses :: any)[offer.Pass] else (MonetizationConfig.Products :: any)[offer.Product]
-			if not MonetizationConfig.AllowedFor(Players.LocalPlayer, item) then
-				continue
-			end
-			local id = if isPass then item.GamePassId else item.ProductId
-			local owned = isPass and Players.LocalPlayer:GetAttribute(`Pass_{offer.Pass}`) == true
-			local row = Window.Row(list, index, item.DisplayName, item.Description, nil)
-			row.Frame.BackgroundColor3 = Color3.fromRGB(255, 240, 210)
-			local price = ShopController.PriceText(if isPass then "pass" else "product", id, item.PriceRobux)
-			local text = if owned then "OWNED" elseif id ~= 0 then `BUY  {price}` else `SOON  {price}`
-			local button = Window.SmallButton(row.Right, text,
-				if not owned and id ~= 0 then Theme.Colors.Success else Theme.Colors.InkSoft, UDim2.new(0, 140, 0, 40))
-			if not owned then
-				button.Activated:Connect(function()
-					if isPass then
+		for row, offers in ROBUX_ROWS do
+			local robuxGrid = ItemCell.Grid(list, row, cardSize)
+			for index, offer in offers do
+				local isPass = offer.Pass ~= nil
+				local key = if isPass then offer.Pass else offer.Product
+				local item: any = if isPass then (MonetizationConfig.GamePasses :: any)[key] else (MonetizationConfig.Products :: any)[key]
+				if item == nil or not MonetizationConfig.AllowedFor(Players.LocalPlayer, item) then
+					continue
+				end
+				local id = if isPass then item.GamePassId else item.ProductId
+				local owned = isPass and Players.LocalPlayer:GetAttribute(`Pass_{key}`) == true
+				local price = ShopController.PriceText(if isPass then "pass" else "product", id, item.PriceRobux)
+				local cell = ItemCell.Card(robuxGrid, index, {
+					Name = item.DisplayName,
+					Model = ShopArt.Model(key),
+					Color = ShopArt.Colors(key),
+					Badge = if isPass then "PASS" else nil,
+					Info = item.Description,
+					Price = if owned then "OWNED" elseif id ~= 0 then price else `SOON  {price}`,
+					PriceColor = if owned then Color3.fromRGB(120, 230, 140) else Color3.fromRGB(120, 255, 170),
+				})
+				if owned then
+					cell.SetSelected(true)
+				end
+				cell.Root.Activated:Connect(function()
+					if owned then
+						NotifyController.Show(`You already own {item.DisplayName}`, "Info")
+					elseif isPass then
 						ShopController.PromptPass(item)
 					else
 						ShopController.PromptProduct(item)
@@ -267,33 +313,44 @@ function Dealer.Mount(screenGui: ScreenGui, source: Source): Dealer
 				end)
 			end
 		end
-		Window.Header(list, 19, "KLUNKS")
+
+		-- Then the permanent upgrades for Klunks.
+		Window.Header(list, 10, "UPGRADES")
+		local upgradeGrid = ItemCell.Grid(list, 11, cardSize)
 		for index, upgrade in PlayerUpgrades.List do
 			local current = upgradeLevel(upgrade.Id)
+			local total = #upgrade.Levels
 			local nextLevel = upgrade.Levels[current + 1]
 			local now = formatUpgradeValue(upgrade.Id, upgrade.Levels[current].Value)
-			local subtitle = if nextLevel ~= nil
-				then `{upgrade.Description}  ·  {now} -> {formatUpgradeValue(upgrade.Id, nextLevel.Value)}`
-				else `{upgrade.Description}  ·  {now} (max)`
-			local row = Window.Row(list, 20 + index, `{upgrade.DisplayName}  ·  Lv {current}/{#upgrade.Levels}`, subtitle, nil)
-			local shown = math.min(current + 1, #upgrade.Levels) -- what the next level looks like
-			Window.RowIcon(row, if upgrade.Id == "CarryCapacity" then BackpackModels.Build(shown) else UpgradeModels.Build(upgrade.Id, shown))
-			local text, color, enabled
+			local shown = math.min(current + 1, total) -- what the next level looks like
+			local required = if nextLevel ~= nil then nextLevel.RequiredLevel or 1 else 1
+			local affordable = nextLevel ~= nil and balance >= nextLevel.Price
+			local cell = ItemCell.Card(upgradeGrid, index, {
+				Name = upgrade.DisplayName,
+				Model = if upgrade.Id == "CarryCapacity" then BackpackModels.Build(shown) else UpgradeModels.Build(upgrade.Id, shown),
+				Color = UPGRADE_COLORS[upgrade.Id] or Theme.Colors.Ice,
+				Badge = `Lv {current}/{total}`,
+				Pips = { current, total },
+				Info = if nextLevel ~= nil then `{now} -> {formatUpgradeValue(upgrade.Id, nextLevel.Value)}` else `{now}  ·  MAX`,
+				Price = if nextLevel == nil then "MAXED" else KlunksFormat.Format(nextLevel.Price),
+				PriceColor = if nextLevel == nil then Color3.fromRGB(120, 230, 140) elseif affordable then nil else Color3.fromRGB(255, 110, 110),
+			})
 			if nextLevel == nil then
-				text, color, enabled = "MAX", Theme.Colors.InkSoft, false
-			elseif level < (nextLevel.RequiredLevel or 1) then
-				text, color, enabled = `LV {nextLevel.RequiredLevel}`, Theme.Colors.InkSoft, false
-			else
-				text = `BUY {KlunksFormat.Format(nextLevel.Price)}`
-				color = if balance >= nextLevel.Price then Theme.Colors.Success else Theme.Colors.InkSoft
-				enabled = true
+				cell.SetSelected(true)
+			elseif level < required then
+				cell.SetLocked(`LV {required}`)
 			end
-			local button = Window.SmallButton(row.Right, text, color, UDim2.new(0, 140, 0, 40))
-			if enabled then
-				button.Activated:Connect(function()
+			cell.Root.Activated:Connect(function()
+				if nextLevel == nil then
+					NotifyController.Show(`{upgrade.DisplayName} is maxed out`, "Info")
+				elseif level < required then
+					NotifyController.Show(`Reach level {required} to buy this`, "Info")
+				elseif not affordable then
+					NotifyController.Show("Not enough money", "Warning")
+				else
 					Remotes.GetEvent("PlayerUpgradeBuy"):FireServer(newRequestId(), upgrade.Id)
-				end)
-			end
+				end
+			end)
 		end
 	end
 

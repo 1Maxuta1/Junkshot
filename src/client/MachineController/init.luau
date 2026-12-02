@@ -178,6 +178,9 @@ local function durationFor(base: number): number
 		if type(level) == "number" and levels[level] ~= nil then
 			multiplier *= levels[level].Value
 		end
+		if localPlayer:GetAttribute("Pass_FastMachine") == true then
+			multiplier *= MonetizationConfig.GamePasses.FastMachine.Multiplier
+		end
 		local boostUntil = attr(view, "BoostUntil")
 		if type(boostUntil) == "number" and boostUntil > Workspace:GetServerTimeNow() then
 			multiplier *= MonetizationConfig.Products.SpeedBoost.Multiplier
@@ -657,6 +660,11 @@ function MachineController.Start()
 		end
 	end)
 	CarryController.Changed:Connect(renderPanel)
+	localPlayer.AttributeChanged:Connect(function(name: string)
+		if string.sub(name, 1, 5) == "Pass_" then
+			renderPanel() -- times and the offers change with a pass
+		end
+	end)
 	DataController.Changed:Connect(renderPanel)
 end
 

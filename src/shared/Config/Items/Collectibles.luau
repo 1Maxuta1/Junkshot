@@ -243,13 +243,49 @@ return {
 	}),
 
 	-- Legendary
-	withBehavior("Ability.GoldenWrench", item("golden_wrench", "Golden Wrench", "Legendary", {
-		part(Block, V(0.4, 0.3, 2.8), rgb(255, 200, 40), M.Metal),
-		part(Block, V(1.2, 0.3, 0.6), rgb(255, 200, 40), M.Metal, V(0, 0, -1.6)),
-		part(Block, V(0.35, 0.3, 0.7), rgb(255, 200, 40), M.Metal, V(-0.42, 0, -2.1)),
-		part(Block, V(0.35, 0.3, 0.7), rgb(255, 200, 40), M.Metal, V(0.42, 0, -2.1)),
-		part(Ball, V(0.35, 0.35, 0.35), rgb(255, 255, 200), M.Neon, V(0, 0.2, 0.9)),
-	})),
+	-- Golden Wrench: a chunky adjustable wrench in polished gold that mirrors the sky and keeps
+	-- twinkling (Shine). Ribbed handle with a hanging hole, a fixed and a sliding jaw, a ridged
+	-- adjusting screw, rivets. Length along Z, the jaws at -Z.
+	(function()
+		local gold, deep, light, hole = rgb(255, 176, 26), rgb(206, 122, 10), rgb(255, 220, 100), rgb(90, 54, 10)
+		local function g(spec: Types.JunkPartSpec, reflectance: number?): Types.JunkPartSpec
+			return B.shiny(spec, reflectance or 0.16)
+		end
+		local parts = {
+			g(part(Block, V(0.46, 0.26, 2.3), gold, M.SmoothPlastic, V(0, 0, 0.25))), -- handle (root: glints along it)
+			-- grip end with a hanging hole
+			g(part(Cylinder, V(0.28, 0.8, 0.8), gold, M.SmoothPlastic, V(0, 0, 1.45), UPRIGHT)),
+			part(Cylinder, V(0.3, 0.3, 0.3), hole, M.SmoothPlastic, V(0, 0, 1.55), UPRIGHT),
+			-- neck and head
+			g(part(Block, V(0.64, 0.3, 0.55), gold, M.SmoothPlastic, V(0, 0, -0.98))),
+			g(part(Block, V(1.3, 0.36, 0.62), gold, M.SmoothPlastic, V(0, 0, -1.45))),
+			g(part(Block, V(1.1, 0.02, 0.08), light, M.SmoothPlastic, V(0, 0.185, -1.22)), 0.28),
+			-- fixed jaw with a bright inner face
+			g(part(Block, V(0.4, 0.36, 0.9), gold, M.SmoothPlastic, V(-0.46, 0, -2.12), V(0, -8, 0))),
+			g(part(Block, V(0.05, 0.37, 0.78), light, M.SmoothPlastic, V(-0.27, 0, -2.14), V(0, -8, 0)), 0.28),
+			-- sliding jaw on its rack
+			g(part(Block, V(0.36, 0.32, 0.74), deep, M.SmoothPlastic, V(0.46, 0, -2.04), V(0, 8, 0))),
+			g(part(Block, V(0.72, 0.2, 0.18), deep, M.SmoothPlastic, V(0.3, 0, -1.74))),
+			-- adjusting screw with ridges
+			g(part(Cylinder, V(0.46, 0.34, 0.34), deep, M.SmoothPlastic, V(0.22, 0, -1.06))),
+			-- rivets
+			g(part(Ball, V(0.14, 0.14, 0.14), light, M.SmoothPlastic, V(-0.42, 0.19, -1.45)), 0.28),
+			g(part(Ball, V(0.14, 0.14, 0.14), light, M.SmoothPlastic, V(0.45, 0.19, -1.45)), 0.28),
+		}
+		for _, x in { 0.04, 0.16, 0.28, 0.4 } do
+			table.insert(parts, g(part(Cylinder, V(0.04, 0.38, 0.38), light, M.SmoothPlastic, V(x, 0, -1.06)), 0.28))
+		end
+		-- ribs along both faces of the handle, a darker groove between them
+		for _, y in { 0.15, -0.15 } do
+			for _, x in { -0.17, 0.17 } do
+				table.insert(parts, g(part(Block, V(0.1, 0.08, 2.0), light, M.SmoothPlastic, V(x, y, 0.3)), 0.28))
+			end
+			table.insert(parts, g(part(Block, V(0.16, 0.05, 1.7), deep, M.SmoothPlastic, V(0, y * 0.85, 0.3))))
+		end
+		local definition = withBehavior("Ability.GoldenWrench", item("golden_wrench", "Golden Wrench", "Legendary", parts))
+		definition.Shine = rgb(255, 215, 90)
+		return definition
+	end)(),
 	item("aurora_orb", "Aurora Orb", "Legendary", {
 		part(Ball, V(1.8, 1.8, 1.8), rgb(120, 255, 200), M.Neon),
 		part(Cylinder, V(0.15, 2.4, 2.4), rgb(255, 210, 60), M.Metal, nil, V(0, 0, 90)),

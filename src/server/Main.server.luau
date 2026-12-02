@@ -17,7 +17,8 @@
 	  8d. Bases & audio (4)      BaseService (chest, slots, buildings, Bases/Conveyor), AudioService
 	  8e. World & looks          WorldService (day cycle, sky), LeaderboardService, Cosmetics, Companions
 	  8f. World events         WorldEventService (Rare Creature every 5 min), RaceService (every 30 min), TradeService
-	  8g. OnboardingService     the tutorial of new players; DailyService daily reward and quests
+	  8g. OnboardingService     the tutorial of new players; DailyService daily reward and quests;
+	                             SpawnService (players never appear on top of each other)
 	  9. DataService.Start()     LAST: begins loading profiles, which fires PlayerLoaded, and
 	                             every listener above must already be connected
 
@@ -68,6 +69,9 @@ local RaceService = require(Services.RaceService)
 local TradeService = require(Services.TradeService)
 local OnboardingService = require(Services.OnboardingService)
 local DailyService = require(Services.DailyService)
+local ShovelService = require(Services.ShovelService)
+local AchievementService = require(Services.AchievementService)
+local SpawnService = require(Services.SpawnService)
 
 Remotes.Init()
 -- Listeners of DataService.PlayerLoaded must exist before the first profile can load, so the
@@ -99,6 +103,9 @@ RaceService.Start()
 TradeService.Start()
 OnboardingService.Start()
 DailyService.Start()
+ShovelService.Start()
+AchievementService.Start()
+SpawnService.Start()
 DataService.Start()
 
 -- DevTests move the test player around (machine, plot, junk) for about a minute, so they only
@@ -130,6 +137,26 @@ if runDevTests or (RunService:IsStudio() and ServerScriptService:GetAttribute("D
 			return CarryService.AddJunk(player, arg)
 		elseif action == "Remaining" then
 			return MachineService.GetRemaining(player)
+		elseif action == "PreviewAchievement" then -- the achievement screen only, nothing is given
+			Remotes.GetEvent("AchievementFx"):FireClient(player, arg)
+			return true
+		elseif action == "PreviewRace" then -- the finish screen for place `arg`, nothing is given
+			Remotes.GetEvent("RaceFx"):FireClient(player, { Place = arg or 1, TimeMs = 83450, Prize = 500, Best = arg == 1, Racers = 4 })
+			return true
+		elseif action == "RestorePasses" then -- gives back every pass a Studio reset took away
+			local Monetization = require(Services.MonetizationService)
+			local given = {}
+			for key in require(ReplicatedStorage.Shared.Config.MonetizationConfig).GamePasses do
+				if Monetization.ApplyPass(player, key) then
+					table.insert(given, key)
+				end
+			end
+			return `Restored: {table.concat(given, ", ")}. Press Stop to save.`
+		elseif action == "PreviewPurchase" then -- the "thank you" screen of a purchase, nothing is given
+			Remotes.GetEvent("PurchaseFx"):FireClient(player, arg)
+			return true
+		elseif action == "ResetProgress" then -- the REAL save: level and Robux things to zero
+			return require(Services.ProgressReset).Run(player)
 		elseif action == "Boost" then -- the x2 machine buff, arg: minutes (default 30)
 			return MachineService.AddBoost(player, (arg or 30) * 60)
 		elseif action == "SpawnCreature" then

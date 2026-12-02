@@ -36,6 +36,9 @@ local DailyConfig = {
 		{ Id = "sell250", Group = 3, Event = "Sell", Text = "Earn 250 Klunks at the Scrap Dealer", Goal = 250, Reward = 60 },
 	} :: { Quest },
 	Groups = 3,
+	-- An optional extra quest, the same every day. It does not count for the weekly goal.
+	-- A trade only counts when something changed hands (an empty trade with a friend does not).
+	Bonus = { Id = "trade1", Group = 0, Event = "Trade", Text = "Trade with another player", Goal = 1, Reward = 50 } :: Quest,
 	Weekly = { Text = "Complete 10 daily quests this week", Goal = 10, Reward = 250 },
 }
 
@@ -51,6 +54,7 @@ for _, quest in DailyConfig.Quests do
 	table.freeze(quest)
 end
 assert(#byGroup == DailyConfig.Groups, "[DailyConfig] every group needs a quest")
+table.freeze(DailyConfig.Bonus)
 
 -- The quests of a day number (the same on every server).
 function DailyConfig.QuestsFor(day: number): { Quest }

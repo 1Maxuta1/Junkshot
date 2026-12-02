@@ -94,6 +94,7 @@ local TEMPLATE: Types.ProfileData = {
 	Settings = {},
 	Racing = { BestMs = 0, Races = 0, Wins = 0 },
 	Daily = {},
+	Achievements = { Done = {}, Stats = {} },
 	Onboarding = { Step = 1, Progress = 0, Done = false },
 }
 

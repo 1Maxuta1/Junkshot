@@ -122,6 +122,22 @@ function ItemConfig.GetRarity(itemId: string): string?
 	return if definition ~= nil then definition.Rarity else nil
 end
 
+-- Items other players can never take: Legendary and above, and everything that comes out of
+-- crafting (components and creations). Dropped or thrown, such an item stays reserved for the
+-- player it belonged to. Commons up to Epics found in the yard stay free for anyone to grab.
+local PROTECTED_RANK = table.find(Rarities.Order, "Legendary") :: number
+
+function ItemConfig.IsProtected(itemId: string): boolean
+	local definition = items[itemId]
+	if definition == nil then
+		return false
+	end
+	if definition.Category == "Component" or definition.Category == "Crafted" then
+		return true
+	end
+	return (table.find(Rarities.Order, definition.Rarity) or 0) >= PROTECTED_RANK
+end
+
 function ItemConfig.GetDisplayName(itemId: string): string
 	local definition = items[itemId]
 	return if definition ~= nil then definition.DisplayName else itemId

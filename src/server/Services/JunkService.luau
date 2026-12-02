@@ -543,6 +543,14 @@ function JunkService.Replenish(): number
 	return spawned
 end
 
+-- An extra delivery right now (the Golden Throne): same rules as a timed one, everyone hears
+-- the delivery cue. Yields while it spawns. Returns how many items came.
+function JunkService.DeliverNow(): number
+	local spawned = JunkService.Replenish()
+	JunkService.Delivered:Fire(spawned)
+	return spawned
+end
+
 function JunkService.GetNaturalCount(): number
 	return naturalCount
 end

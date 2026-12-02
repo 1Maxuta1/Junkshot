@@ -319,6 +319,8 @@ function CarryService.DropAll(player: Player, position: Vector3?)
 		JunkService.SpawnAt(entry.Id, position + offset, {
 			Uid = entry.Uid,
 			Lifetime = GameConfig.Junk.DroppedLifetime,
+			-- Legendary+ and crafted items cannot be picked up by other players.
+			ReservedFor = if ItemConfig.IsProtected(entry.Id) then player.UserId else nil,
 		})
 	end
 end

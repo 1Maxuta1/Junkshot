@@ -83,6 +83,16 @@ local GameConfig = {
 		MaxFlightTime = 3, -- seconds; the arc is cut off after this
 		SimulationStep = 1 / 30, -- seconds per raycast segment along the arc
 		FxRange = 400, -- only players within this many studs receive the throw visual
+		-- A flying item that touches another player knocks them down (no item is taken). Off
+		-- when the thrower OR the target turned "Knockdown" off in their settings.
+		Knockdown = {
+			Duration = 1, -- seconds on the ground
+			HitRadius = 2.6, -- studs around the HumanoidRootPart, sideways
+			HitHeight = 3.4, -- studs above / below the HumanoidRootPart
+			Immunity = 3, -- seconds after getting up before the same player can fall again
+			Push = 28, -- studs/s away from the item
+			Lift = 16, -- studs/s up
+		},
 	},
 
 	-- Client input bindings. Change keys here; the UI hints read from the same table.

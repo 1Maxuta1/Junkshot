@@ -18,7 +18,7 @@ local CosmeticsConfig = require(ReplicatedStorage.Shared.Config.CosmeticsConfig)
 
 local CosmeticsService = require(script.Parent.CosmeticsService)
 local DataService = require(script.Parent.DataService)
-local CosmeticModels = require(script.Parent.Cosmetics.CosmeticModels)
+local CosmeticModels = require(ReplicatedStorage.Shared.Util.CosmeticModels)
 
 local CompanionService = {}
 

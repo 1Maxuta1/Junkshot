@@ -440,18 +440,46 @@ end
 
 local BEAM = { rgb(255, 255, 255), rgb(190, 120, 255), rgb(90, 170, 255), rgb(255, 205, 70) }
 
+local BEACON_HEIGHT = 600
+
+-- A square pillar of light up to the sky: a bright, almost white core that slowly turns, inside
+-- a wider see-through sheath of the beam colour turning the other way, a glow where it leaves
+-- the crystal and light drifting up along it.
 function Effects.Beacon(ctx)
-	local beam = piece(ctx.Folder, Enum.PartType.Cylinder, Vector3.new(200, 1.6, 1.6), BEAM[2], 1)
-	beam.CFrame = CFrame.new(top(ctx) + Vector3.new(0, 100, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	local core = piece(ctx.Folder, Enum.PartType.Block, Vector3.one, BEAM[2], 1)
+	local sheath = piece(ctx.Folder, Enum.PartType.Block, Vector3.one, BEAM[2], 1)
+	local flare = piece(ctx.Folder, Enum.PartType.Ball, Vector3.one, BEAM[2], 1)
+	local base = top(ctx) - Vector3.new(0, 0.8, 0) -- starts inside the crystal
+	flare.Position = base + Vector3.new(0, 0.6, 0)
+	local mote = piece(ctx.Folder, Enum.PartType.Block, Vector3.one, BEAM[2], 1)
+	mote.Size = Vector3.new(1, 60, 1)
+	mote.CFrame = CFrame.new(base + Vector3.new(0, 30, 0))
+	local rising = emitter(mote, SPARKLE, { Rate = 0, Speed = NumberRange.new(10, 16), Lifetime = NumberRange.new(2, 3),
+		Size = NumberSequence.new(0.5, 0), SpreadAngle = Vector2.new(4, 4), EmissionDirection = Enum.NormalId.Top })
+	ctx.Track(rising)
 	local light = pointLight(ctx, part(ctx, 2), BEAM[2])
 	return function(t, mode, powered)
 		local on = mode > 1
+		local color = BEAM[mode] or BEAM[1]
+		local width = if powered then 1.5 else 1
+		local center = base + Vector3.new(0, BEACON_HEIGHT / 2, 0)
 		light.Enabled = on
-		beam.Transparency = if on then 0.6 + math.sin(t * 2) * 0.08 else 1
-		beam.Color, light.Color = BEAM[mode] or BEAM[1], BEAM[mode] or BEAM[1]
-		local width = if powered then 3 else 1.6
-		beam.Size = Vector3.new(200, width, width)
-		light.Range, light.Brightness = if powered then 26 else 18, 0.6
+		light.Color = color
+		light.Range, light.Brightness = if powered then 26 else 18, 0.8
+		core.Size = Vector3.new(width, BEACON_HEIGHT, width)
+		sheath.Size = Vector3.new(width * 2.2, BEACON_HEIGHT, width * 2.2)
+		core.CFrame = CFrame.new(center) * CFrame.Angles(0, t * 0.9, 0)
+		sheath.CFrame = CFrame.new(center) * CFrame.Angles(0, -t * 0.45, 0)
+		core.Color, sheath.Color = color:Lerp(Color3.new(1, 1, 1), 0.55), color
+		core.Transparency = if on then 0.08 else 1
+		sheath.Transparency = if on then 0.8 + math.sin(t * 2.5) * 0.04 else 1
+		local glow = width * (2.6 + math.sin(t * 3) * 0.3)
+		flare.Size = Vector3.new(glow, glow, glow)
+		flare.Color = color
+		flare.Transparency = if on then 0.55 else 1
+		rising.Enabled = on
+		rising.Rate = if powered then 14 else 8
+		rising.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
 	end
 end
 
@@ -701,7 +729,10 @@ function Effects.Teleporter(ctx)
 		rings[index] = piece(ctx.Folder, Enum.PartType.Cylinder, Vector3.new(0.12, 3, 3), rgb(140, 110, 255), 0.6)
 	end
 	onFire(ctx, function()
-		AudioController.PlayAt(AudioConfig.Abilities.CometWhoosh, ctx.Base, false, 60)
+		local warp, warpPitch = ItemSounds.ForEvent("Teleport")
+		AudioController.PlayItem(warp, warpPitch, ctx.Base, 1, 60)
+		local shine, shinePitch = ItemSounds.ForEvent("TeleportShine")
+		AudioController.PlayItem(shine, shinePitch, ctx.Base, 0.6, 60)
 		burst(center + Vector3.new(0, 2.5, 0), { rgb(140, 110, 255), rgb(90, 220, 255) }, 60, 18)
 	end)
 	return function(t)
@@ -894,6 +925,10 @@ function Effects.Throne(ctx)
 	local seat = ctx.Model:FindFirstChild("ThroneSeat")
 	local sparkle = emitter(if crown ~= nil then crown else ctx.Base, SPARKLE, { Rate = 25, Speed = NumberRange.new(3, 6), SpreadAngle = Vector2.new(180, 180), Lifetime = NumberRange.new(0.8, 1.4), Size = NumberSequence.new(0.8, 0), Color = ColorSequence.new(rgb(255, 215, 90)) })
 	ctx.Track(sparkle)
+	-- Royal scrap delivery (the owner sat down): a burst of gold.
+	onFire(ctx, function()
+		sparkle:Emit(80)
+	end)
 	-- Fanfares for the ruler, one after another while somebody sits there (APM Music).
 	local tracks = { "rbxassetid://1836473422", "rbxassetid://85130118995016" }
 	local music = Instance.new("Sound")

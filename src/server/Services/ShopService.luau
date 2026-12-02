@@ -4,9 +4,9 @@
 
 	Buy(player, requestId, entryId) -> (ok, code?, where?)
 	  Checks before anything changes: request id new, entry exists, player level high enough,
-	  standing at the dealer, enough money, and a free place for the item (hands first, base
-	  storage second). Then: charge once (EconomyService.Spend, request id as transaction id),
-	  deliver once (a brand-new uid), remember the request id. If delivery still failed the
+	  standing at the dealer, enough money, and a free hand (with full hands the purchase is
+	  refused, nothing goes to the chest). Then: charge once (EconomyService.Spend, request id as transaction id),
+	  deliver once into the hands (a brand-new uid), remember the request id. If delivery still failed the
 	  money is refunded in the same step, so a purchase can never be paid twice or lost.
 ]]
 
@@ -22,7 +22,6 @@ local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 local CarryService = require(script.Parent.CarryService)
 local DealerService = require(script.Parent.DealerService)
 local EconomyService = require(script.Parent.EconomyService)
-local InventoryService = require(script.Parent.InventoryService)
 local JunkService = require(script.Parent.JunkService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local RemoteGuard = require(script.Parent.RemoteGuard)
@@ -37,13 +36,15 @@ ShopService.Errors = table.freeze({
 	NotAtDealer = "NotAtDealer",
 	NotEnough = "NotEnough",
 	NoSpace = "NoSpace",
+	HandsFull = "HandsFull",
 })
 
 local MESSAGES: { [string]: string } = {
 	LevelTooLow = "Reach a higher player level first",
 	NotAtDealer = "Visit the Scrap Dealer to buy",
 	NotEnough = "Not enough money",
-	NoSpace = "Your hands and your storage are full",
+	NoSpace = "Your hands are full",
+	HandsFull = "Your hands are full - sell or store something first",
 }
 
 local byId: { [string]: any } = {}
@@ -78,10 +79,10 @@ function ShopService.Buy(player: Player, requestId: any, entryId: any): (boolean
 	if not EconomyService.CanAfford(player, price) then
 		return false, ShopService.Errors.NotEnough
 	end
-	local toHands = not CarryService.IsFull(player)
-	local storageCount = InventoryService.GetItemCount(player) or math.huge
-	if not toHands and storageCount >= InventoryService.GetCapacity(player) then
-		return false, ShopService.Errors.NoSpace
+	-- Bought items go into the hands only: with full hands the purchase is refused (sending it
+	-- to the base chest looked to players as if the item had vanished).
+	if CarryService.IsFull(player) then
+		return false, ShopService.Errors.HandsFull
 	end
 
 	-- Commit (no yields).
@@ -90,15 +91,8 @@ function ShopService.Buy(player: Player, requestId: any, entryId: any): (boolean
 		return false, ShopService.Errors.NotEnough
 	end
 	local uid = JunkService.NewUid()
-	local delivered = false
 	local where = "Hands"
-	if toHands then
-		delivered = CarryService.AddJunk(player, entry.ItemId, uid)
-	end
-	if not delivered then
-		where = "Storage"
-		delivered = InventoryService.AddItem(player, entry.ItemId, uid) ~= nil
-	end
+	local delivered = CarryService.AddJunk(player, entry.ItemId, uid)
 	if not delivered then
 		EconomyService.Earn(player, price, `Refund:{entryId}`)
 		return false, ShopService.Errors.NoSpace

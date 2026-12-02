@@ -3,7 +3,7 @@
 	DailyService: daily reward, daily quests and the weekly goal (Config/DailyConfig).
 
 	Saved in profile.Data.Daily = { Day, Progress = { n, n, n }, Claimed = { b, b, b }, Streak,
-	RewardDay, Week, WeekDone, WeekClaimed }. The server counts what it sees happen and the
+	RewardDay, Week, WeekDone, WeekClaimed, BonusProgress, BonusClaimed }. The server counts what it sees happen and the
 	server clock decides the day. A claim flips its flag before paying, so it pays once; unclaimed
 	quest rewards of yesterday are lost, a missed day starts the streak again.
 
@@ -30,6 +30,7 @@ local RaceService = require(script.Parent.RaceService)
 local RemoteGuard = require(script.Parent.RemoteGuard)
 local RewardService = require(script.Parent.RewardService)
 local ThrowService = require(script.Parent.ThrowService)
+local TradeService = require(script.Parent.TradeService)
 
 local DailyService = {}
 
@@ -56,6 +57,7 @@ local function stateOf(player: Player): any?
 		state.Day = today
 		state.Progress = table.create(DailyConfig.Groups, 0)
 		state.Claimed = table.create(DailyConfig.Groups, false)
+		state.BonusProgress, state.BonusClaimed = 0, false
 		seen[player] = nil
 	end
 	local week = DailyConfig.Week(today)
@@ -65,6 +67,8 @@ local function stateOf(player: Player): any?
 	state.Streak = integer(state.Streak)
 	state.RewardDay = integer(state.RewardDay)
 	state.WeekDone = integer(state.WeekDone)
+	state.BonusProgress = integer(state.BonusProgress)
+	state.BonusClaimed = state.BonusClaimed == true
 	return state
 end
 
@@ -88,6 +92,8 @@ local function publish(player: Player)
 		Streak = if claimedToday then state.Streak else nextStreak(state),
 		WeekDone = state.WeekDone,
 		WeekClaimed = state.WeekClaimed == true,
+		BonusProgress = state.BonusProgress,
+		BonusClaimed = state.BonusClaimed,
 	}))
 end
 
@@ -105,6 +111,14 @@ function DailyService.Count(player: Player, event: string, amount: number)
 			if state.Progress[index] >= quest.Goal then
 				EconomyService.Message(player, `Quest complete: {quest.Text}`, "Success")
 			end
+		end
+	end
+	local bonus = DailyConfig.Bonus
+	if bonus.Event == event and not state.BonusClaimed and state.BonusProgress < bonus.Goal then
+		state.BonusProgress = math.min(bonus.Goal, state.BonusProgress + amount)
+		changed = true
+		if state.BonusProgress >= bonus.Goal then
+			EconomyService.Message(player, `Quest complete: {bonus.Text}`, "Success")
 		end
 	end
 	if changed then
@@ -170,6 +184,18 @@ function DailyService.ClaimQuest(player: Player, index: any): boolean
 	return true
 end
 
+-- The optional quest: pays once a day, does not count for the weekly goal.
+function DailyService.ClaimBonus(player: Player): boolean
+	local state = stateOf(player)
+	if state == nil or state.BonusClaimed or state.BonusProgress < DailyConfig.Bonus.Goal then
+		return false
+	end
+	state.BonusClaimed = true
+	EconomyService.Earn(player, DailyConfig.Bonus.Reward, "Quest")
+	publish(player)
+	return true
+end
+
 function DailyService.ClaimWeekly(player: Player): boolean
 	local state = stateOf(player)
 	if state == nil or state.WeekClaimed == true or state.WeekDone < DailyConfig.Weekly.Goal then
@@ -225,6 +251,15 @@ function DailyService.Start()
 	RaceService.Finished:Connect(function(player: Player)
 		DailyService.Count(player, "Race", 1)
 	end)
+	TradeService.Completed:Connect(function(a: Player, b: Player, moved: boolean)
+		if moved then
+			for _, player in { a, b } do
+				if player.Parent == Players then
+					DailyService.Count(player, "Trade", 1)
+				end
+			end
+		end
+	end)
 
 	RemoteGuard.ConnectEvent(Remotes.GetEvent("DailyClaim"), {
 		Name = "DailyClaim",
@@ -240,6 +275,8 @@ function DailyService.Start()
 			DailyService.ClaimQuest(player, index)
 		elseif what == "Weekly" then
 			DailyService.ClaimWeekly(player)
+		elseif what == "Bonus" then
+			DailyService.ClaimBonus(player)
 		end
 	end)
 

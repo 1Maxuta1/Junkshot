@@ -1463,9 +1463,10 @@ local function runEconomyTests(player: Player)
 		give("rusty_can")
 	end
 	local storedBefore = InventoryService.GetItemCount(player) :: number
-	local fullOk, _, fullWhere = ShopService.Buy(player, guid(), "metal_sheet")
-	check("with full hands the purchase goes to base storage", fullOk and fullWhere == "Storage"
-		and InventoryService.GetItemCount(player) == storedBefore + 1)
+	local moneyBefore = CurrencyService.GetKlunks(player)
+	local fullOk, fullCode = ShopService.Buy(player, guid(), "metal_sheet")
+	check("with full hands the purchase is refused and nothing is charged", not fullOk and fullCode == ShopService.Errors.HandsFull
+		and InventoryService.GetItemCount(player) == storedBefore and CurrencyService.GetKlunks(player) == moneyBefore, tostring(fullCode))
 	setBalance(3)
 	local poorOk, poorCode = ShopService.Buy(player, guid(), "metal_sheet")
 	check("buying without enough money is rejected", not poorOk and poorCode == ShopService.Errors.NotEnough

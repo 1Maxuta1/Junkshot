@@ -39,6 +39,10 @@ local BUFFS: { Buff } = {
 		local value = if machine ~= nil then machine:GetAttribute("BoostUntil") else nil
 		return if type(value) == "number" then value else 0
 	end },
+	{ Id = "Run", Name = "RUN x1.5", Symbol = "»", Color = rgb(80, 230, 140), Until = function(): number
+		local value = localPlayer:GetAttribute("WalkBoostUntil")
+		return if type(value) == "number" then value else 0
+	end },
 	{ Id = "Toast", Name = "PLASMA", Symbol = "★", Color = rgb(255, 110, 220), Until = function(): number
 		local value = localPlayer:GetAttribute("ToastedUntil")
 		return if type(value) == "number" then value else 0

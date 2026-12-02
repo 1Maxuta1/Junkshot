@@ -91,12 +91,71 @@ return {
 		part(Cylinder, V(1.2, 0.35, 0.35), rgb(200, 206, 214), M.Metal, V(0, 1.2, 0), UPRIGHT),
 		part(Block, V(1.5, 0.3, 1.5), rgb(60, 66, 80), M.Metal, V(0, -0.75, 0)),
 	}),
-	material("circuit_board", "Circuit Board", "Rare", 4, {
-		part(Block, V(2, 0.15, 1.4), rgb(40, 150, 80), M.SmoothPlastic),
-		part(Block, V(0.5, 0.15, 0.5), rgb(30, 30, 36), M.SmoothPlastic, V(-0.5, 0.15, 0.2)),
-		part(Block, V(0.4, 0.15, 0.6), rgb(30, 30, 36), M.SmoothPlastic, V(0.45, 0.15, -0.2)),
-		part(Block, V(0.2, 0.1, 0.2), rgb(255, 210, 60), M.Neon, V(0.7, 0.12, 0.45)),
-	}),
+	material("circuit_board", "Circuit Board", "Rare", 4, (function()
+		-- A green circuit board: copper traces, a square processor with pins on all four sides,
+		-- a long chip with legs, capacitors, striped resistors, a silver crystal, a pin header,
+		-- a port on the edge, two tiny LEDs and gold-ringed mounting holes in the corners.
+		local board, trace, gold, chip = rgb(30, 122, 62), rgb(196, 160, 70), rgb(230, 190, 80), rgb(28, 28, 34)
+		local silver, white = rgb(200, 206, 214), rgb(236, 238, 242)
+		local TOP = 0.05 -- the board's top surface
+		local parts = {
+			part(Block, V(2, 0.1, 1.4), board, M.SmoothPlastic), -- board (root)
+			part(Block, V(0.55, 0.08, 0.55), chip, M.SmoothPlastic, V(-0.45, TOP + 0.04, 0.15)), -- processor
+			part(Block, V(0.4, 0.01, 0.4), rgb(50, 50, 58), M.SmoothPlastic, V(-0.45, TOP + 0.085, 0.15)),
+			part(Cylinder, V(0.01, 0.06, 0.06), white, M.SmoothPlastic, V(-0.62, TOP + 0.09, -0.02), UPRIGHT), -- pin-1 dot
+			part(Block, V(0.62, 0.07, 0.22), chip, M.SmoothPlastic, V(0.45, TOP + 0.035, -0.32)), -- long chip
+			part(Block, V(0.3, 0.06, 0.12), silver, M.Metal, V(0.2, TOP + 0.03, 0.28)), -- crystal
+			part(Block, V(0.3, 0.18, 0.34), silver, M.Metal, V(0.88, TOP + 0.09, 0.3)), -- port on the edge
+			part(Block, V(0.06, 0.1, 0.24), chip, M.SmoothPlastic, V(1.0, TOP + 0.09, 0.3)),
+			part(Block, V(0.08, 0.05, 0.05), rgb(255, 60, 60), M.Neon, V(0.82, TOP + 0.025, -0.58)), -- LEDs
+			part(Block, V(0.08, 0.05, 0.05), rgb(80, 255, 120), M.Neon, V(0.68, TOP + 0.025, -0.58)),
+		}
+		for i = 0, 4 do -- processor pins on all four sides
+			local o = -0.2 + i * 0.1
+			for _, spot in { V(o, 0, -0.3), V(o, 0, 0.3), V(-0.3, 0, o), V(0.3, 0, o) } do
+				table.insert(parts, part(Block, if spot.X == o then V(0.04, 0.02, 0.08) else V(0.08, 0.02, 0.04), silver, M.Metal,
+					V(-0.45 + spot.X, TOP + 0.01, 0.15 + spot.Z)))
+			end
+		end
+		for i = 0, 5 do -- legs of the long chip
+			for _, z in { -0.45, -0.19 } do
+				table.insert(parts, part(Block, V(0.04, 0.03, 0.06), silver, M.Metal, V(0.2 + i * 0.1, TOP + 0.015, z)))
+			end
+		end
+		for _, cap in { { V(0.05, 0, -0.1), rgb(40, 80, 200), 0.22 }, { V(-0.05, 0, 0.42), rgb(30, 30, 36), 0.18 }, { V(0.55, 0, 0.05), rgb(40, 80, 200), 0.16 } } do
+			local at, color, h = cap[1] :: Vector3, cap[2] :: Color3, cap[3] :: number
+			table.insert(parts, part(Cylinder, V(h, 0.16, 0.16), color, M.SmoothPlastic, at + V(0, TOP + h / 2, 0), UPRIGHT))
+			table.insert(parts, part(Cylinder, V(0.01, 0.14, 0.14), silver, M.Metal, at + V(0, TOP + h + 0.005, 0), UPRIGHT))
+		end
+		for index, x in { -0.85, -0.7 } do -- striped resistors
+			table.insert(parts, part(Cylinder, V(0.24, 0.07, 0.07), rgb(222, 200, 150), M.SmoothPlastic, V(x, TOP + 0.045, -0.35), V(0, 90, 0)))
+			for band = -1, 1 do
+				table.insert(parts, part(Cylinder, V(0.025, 0.075, 0.075), if band == 0 then rgb(200, 60, 40) else if index == 1 then chip else rgb(150, 90, 40), M.SmoothPlastic,
+					V(x, TOP + 0.045, -0.35 + band * 0.06), V(0, 90, 0)))
+			end
+		end
+		table.insert(parts, part(Block, V(0.08, 0.06, 0.6), chip, M.SmoothPlastic, V(-0.9, TOP + 0.03, 0.25))) -- pin header
+		for i = 0, 5 do
+			table.insert(parts, part(Block, V(0.025, 0.16, 0.025), gold, M.Metal, V(-0.9, TOP + 0.1, 0.0 + i * 0.1)))
+		end
+		-- copper traces between the parts
+		for _, line in { { V(-0.15, 0, 0.1), V(0.2, 0, 0.1) }, { V(-0.15, 0, 0.2), V(0.05, 0, 0.2) }, { V(0.2, 0, 0.1), V(0.2, 0, -0.18) },
+			{ V(-0.45, 0, -0.17), V(-0.45, 0, -0.5) }, { V(-0.45, 0, -0.5), V(0.1, 0, -0.5) }, { V(-0.75, 0, 0.15), V(-0.86, 0, 0.15) },
+			{ V(0.1, 0, 0.55), V(0.75, 0, 0.55) }, { V(0.75, 0, 0.55), V(0.75, 0, 0.47) }, { V(-0.45, 0, 0.47), V(-0.45, 0, 0.6) },
+			{ V(-0.45, 0, 0.6), V(-0.05, 0, 0.6) }, { V(0.82, 0, -0.5), V(0.82, 0, -0.2) } } do
+			local a, b = line[1] + V(0, TOP + 0.003, 0), line[2] + V(0, TOP + 0.003, 0)
+			table.insert(parts, B.at(Block, V(0.035, 0.006, (b - a).Magnitude + 0.035), trace, M.Metal, CFrame.lookAt((a + b) / 2, b)))
+		end
+		for _, x in { -0.9, 0.9 } do -- mounting holes
+			for _, z in { -0.6, 0.6 } do
+				if not (x > 0 and z > 0) then
+					table.insert(parts, part(Cylinder, V(0.012, 0.16, 0.16), gold, M.Metal, V(x, TOP + 0.003, z), UPRIGHT))
+					table.insert(parts, part(Cylinder, V(0.016, 0.08, 0.08), rgb(14, 40, 20), M.SmoothPlastic, V(x, TOP + 0.005, z), UPRIGHT))
+				end
+			end
+		end
+		return parts
+	end)()),
 	material("crystal_shard", "Crystal Shard", "Epic", 3, (function()
 		-- A cluster of six-sided crystals with pointed tips and glowing cores, grown on a rock.
 		local parts = {}

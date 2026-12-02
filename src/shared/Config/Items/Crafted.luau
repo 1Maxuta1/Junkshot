@@ -20,6 +20,12 @@ local UPRIGHT, V, rgb, part = B.UPRIGHT, B.V, B.rgb, B.part
 
 local SIDE = V(0, 90, 0) -- cylinder axis along Z (wheels seen from the side)
 
+-- The item looks like a small copy of a world-size model (Types.ItemDefinition.Mini).
+local function mini(model: string, length: number, definition: Types.ItemDefinition): Types.ItemDefinition
+	definition.Mini = { Model = model, Length = length }
+	return definition
+end
+
 local function crafted(
 	id: string,
 	displayName: string,
@@ -173,7 +179,9 @@ return {
 		part(Cylinder, V(2, 0.2, 0.2), rgb(200, 206, 214), M.Metal, V(0, 1, -1.2), UPRIGHT),
 		part(Block, V(0.7, 0.5, 0.7), rgb(70, 80, 96), M.Metal, V(0, 0.35, 0.9)),
 	}),
-	crafted("homemade_car", "Homemade Car", "Epic", "Crafted", "Vehicle", "Vehicle.Car", "Four tires, a frame and an engine. Drive it home.", {
+	-- Both cars look like small copies of the drivable ones (Mini: built from Util/DeployModels);
+	-- the parts below are only the fallback.
+	mini("HomemadeCar", 4, crafted("homemade_car", "Homemade Car", "Epic", "Crafted", "Vehicle", "Vehicle.Car", "Four tires, a frame and an engine. Drive it home.", {
 		part(Block, V(1.7, 0.7, 3.6), rgb(206, 48, 44), M.SmoothPlastic),
 		part(Block, V(0.5, 0.06, 1.4), rgb(246, 238, 218), M.SmoothPlastic, V(0, 0.38, -1)),
 		part(Block, V(0.6, 0.4, 0.6), rgb(206, 212, 222), M.Metal, V(0, 0.5, -1)),
@@ -188,8 +196,8 @@ return {
 		wheel(V(1.15, -0.4, -1.2), 1.1),
 		wheel(V(-1.15, -0.4, 1.2), 1.1),
 		wheel(V(1.15, -0.4, 1.2), 1.1),
-	}),
-	crafted("turbo_kart", "Turbo Kart", "Legendary", "Crafted", "Vehicle", "Vehicle.Kart", "A homemade car with a jet strapped on.", {
+	})),
+	mini("TurboKart", 4, crafted("turbo_kart", "Turbo Kart", "Legendary", "Crafted", "Vehicle", "Vehicle.Kart", "A homemade car with a jet strapped on.", {
 		part(Block, V(2, 0.5, 3.2), rgb(255, 196, 40), M.Metal),
 		part(Cylinder, V(1.6, 0.9, 0.9), rgb(60, 66, 90), M.Metal, V(0, 0.6, 1.2), V(0, 90, 0)),
 		part(Cylinder, V(0.3, 0.75, 0.75), rgb(255, 120, 40), M.Neon, V(0, 0.6, 2), V(0, 90, 0)),
@@ -197,7 +205,7 @@ return {
 		wheel(V(1.05, -0.3, -1.1), 0.9),
 		wheel(V(-1.05, -0.3, 1.1), 0.9),
 		wheel(V(1.05, -0.3, 1.1), 0.9),
-	}),
+	})),
 
 	---------------------------------------------------------------------------------------------
 	-- Tools (functional in Stage 2B)

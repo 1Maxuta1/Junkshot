@@ -16,6 +16,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local InputController = require(script.Parent.InputController)
 local Theme = require(script.Parent.UI.Theme)
 local Window = require(script.Parent.EconomyController.Window)
+local AchievementController = require(script.Parent.AchievementController)
 
 local SupplyDrop = require(script.SupplyDrop)
 
@@ -46,6 +47,9 @@ local function readyCount(state: any): number
 	if not state.WeekClaimed and state.WeekDone >= DailyConfig.Weekly.Goal then
 		count += 1
 	end
+	if state.BonusClaimed ~= true and (state.BonusProgress or 0) >= DailyConfig.Bonus.Goal then
+		count += 1
+	end
 	return count
 end
 
@@ -62,7 +66,7 @@ local function mount()
 	dropGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	dropGui.DisplayOrder = 12
 	dropGui.Parent = localPlayer:WaitForChild("PlayerGui")
-	local window = Window.Mount(gui, "DailyWindow", "QUESTS", { "QUESTS" })
+	local window = Window.Mount(gui, "DailyWindow", "QUESTS", { "QUESTS", "ACHIEVEMENTS" })
 	local open = Window.HudButton("JunkshotDailyButton", "QUESTS", Theme.Colors.Accent, UDim2.new(0, 104, 0, 38), UDim2.new(1, -8, 0, 114))
 	local openLabel = open:FindFirstChild("Label") :: TextLabel
 	-- Green circle at the corner: how many quest rewards wait to be collected.
@@ -134,11 +138,18 @@ local function mount()
 			if state.WeekClaimed ~= true and state.WeekDone >= DailyConfig.Weekly.Goal then
 				complete += 1
 			end
+			if state.BonusClaimed ~= true and (state.BonusProgress or 0) >= DailyConfig.Bonus.Goal then
+				complete += 1
+			end
 		end
 		badge.Text = tostring(complete)
 		badge.Visible = complete > 0
 		open.BackgroundColor3 = if count > 0 then Theme.Colors.Success else Theme.Colors.Accent
 		if not window.IsOpen() then
+			return
+		end
+		if window.CurrentTab() == "ACHIEVEMENTS" then
+			AchievementController.Render(window.Content("ACHIEVEMENTS"))
 			return
 		end
 		local list = window.Content("QUESTS")
@@ -165,6 +176,16 @@ local function mount()
 				claim("Quest", index)
 			end)
 		end
+		-- The optional quest (Config/DailyConfig.Bonus).
+		Window.Header(list, 8, "OPTIONAL")
+		local bonus = DailyConfig.Bonus
+		local bonusProgress = math.min(state.BonusProgress or 0, bonus.Goal)
+		local bonusRow = Window.Row(list, 9, bonus.Text, `{bonusProgress} / {bonus.Goal}   +{bonus.Reward} {symbol}`, nil)
+		local bonusReady = bonusProgress >= bonus.Goal
+		mark(bonusRow, bonusReady, state.BonusClaimed == true)
+		button(bonusRow.Right, bonusReady, state.BonusClaimed == true, if bonusReady then "CLAIM" else `{math.floor(bonusProgress / bonus.Goal * 100)}%`, function()
+			claim("Bonus")
+		end)
 		Window.Header(list, 10, "THIS WEEK")
 		local weekly = DailyConfig.Weekly
 		local done = math.min(state.WeekDone, weekly.Goal)
@@ -205,6 +226,8 @@ local function mount()
 		maybeOpen()
 	end)
 	localPlayer:GetAttributeChangedSignal("OnboardStep"):Connect(maybeOpen)
+	window.TabChanged.Event:Connect(render)
+	AchievementController.Changed:Connect(render)
 	task.delay(5, function() -- the world is there before the window covers it
 		readyToShow = true
 		maybeOpen()

@@ -29,7 +29,7 @@ local function ownerRoot(model: Model): BasePart?
 	return if root ~= nil and root:IsA("BasePart") then root else nil
 end
 
--- Moves the parts that have an "Anim" attribute (Services/Cosmetics/CosmeticModels), around
+-- Moves the parts that have an "Anim" attribute (Util/CosmeticModels), around
 -- the part's "Joint" (a point relative to the companion's pivot).
 local function animate(model: Model, state: State, t: number)
 	local pivot = model:GetPivot()
@@ -119,10 +119,42 @@ end
 function CompanionController.Start()
 	RunService.RenderStepped:Connect(step)
 	-- A band of light running over the titles of paid cosmetics.
-	RunService.Heartbeat:Connect(function()
+	local colorTimer, motionTimer = 0, 0
+	RunService.Heartbeat:Connect(function(dt: number)
 		local offset = Vector2.new((os.clock() * 0.6) % 2 - 1, 0)
 		for _, gradient in CollectionService:GetTagged("TitleShimmer") do
 			(gradient :: UIGradient).Offset = offset
+		end
+		-- Rainbow names and trails: new colors 20 times a second is smooth and cheap.
+		colorTimer += dt
+		if colorTimer >= 0.05 then
+			colorTimer = 0
+			local t = os.clock() * 0.25
+			local points = {}
+			for index = 0, 6 do
+				points[index + 1] = ColorSequenceKeypoint.new(index / 6, Color3.fromHSV((t + index / 7) % 1, 0.72, 1))
+			end
+			local name = ColorSequence.new(points)
+			for _, gradient in CollectionService:GetTagged("RainbowName") do
+				(gradient :: UIGradient).Color = name
+			end
+			for _, trail in CollectionService:GetTagged("RainbowTrail") do
+				local hue = ((trail:GetAttribute("Hue") or 0) + t) % 1
+				;(trail :: Trail).Color = ColorSequence.new(Color3.fromHSV(hue, 1, 0.85), Color3.fromHSV((hue + 0.18) % 1, 1, 0.8))
+			end
+		end
+		-- Trail particles only while their owner moves, and not with Lite graphics.
+		motionTimer += dt
+		if motionTimer >= 0.15 then
+			motionTimer = 0
+			local lite = Players.LocalPlayer:GetAttribute("LiteGraphics") == true
+			for _, emitter in CollectionService:GetTagged("TrailParticle") do
+				local attachment = emitter.Parent
+				local holder = if attachment ~= nil then attachment.Parent else nil
+				if holder ~= nil and holder:IsA("BasePart") then
+					(emitter :: ParticleEmitter).Enabled = not lite and holder.AssemblyLinearVelocity.Magnitude > 3
+				end
+			end
 		end
 	end)
 end

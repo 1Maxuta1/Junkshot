@@ -10,10 +10,11 @@
 	  ToolSkin    the look of the shovel. JUNKSHOT has no shovel TOOL yet, so the skin is shown
 	              as a shovel strapped to the back; when a shovel tool arrives it reuses this id.
 	  Title       a short title shown above the character's name
-	  Aura        a light trail behind the character
+	  Aura        a trail behind the character (look: Config/TrailStyles)
+	  Nickname    a rainbow name instead of the plain one above the head
 	  Machine     a skin for the personal machine (Services/MachineLooks)
 
-	Add a cosmetic: one entry here (+ a model builder in Services/Cosmetics/CosmeticModels for
+	Add a cosmetic: one entry here (+ a model builder in Util/CosmeticModels for
 	Backpack / Companion / ToolSkin). Grant it from a Game Pass (MonetizationConfig.Grant) or
 	any other server system with CosmeticsService.Unlock.
 ]]
@@ -49,7 +50,7 @@ local list: { Cosmetic } = {
 		Id = "toolskin_frostbite",
 		Category = "ToolSkin",
 		DisplayName = "Frostbite Shovel",
-		Description = "An icy blue shovel with a frosted blade.",
+		Description = "An icy blue shovel with a frosted blade. Digs up a Rare item every 15 minutes.",
 		Model = "FrostbiteShovel",
 		Exclusive = "Starter Pack",
 	},
@@ -91,9 +92,44 @@ local list: { Cosmetic } = {
 		TitleColor = Color3.fromRGB(120, 255, 205),
 		Exclusive = "Aurora Pass",
 	},
+	{
+		Id = "nickname_rainbow",
+		Category = "Nickname",
+		DisplayName = "Rainbow Nickname",
+		Description = "Your name shimmers in rainbow colors.",
+		Exclusive = "Aurora Pass",
+	},
+	{
+		Id = "aura_frost",
+		Category = "Aura",
+		DisplayName = "Frost Trail",
+		Description = "A ribbon of ice with falling snow.",
+		Exclusive = "Frost Trail",
+	},
+	{
+		Id = "aura_flame",
+		Category = "Aura",
+		DisplayName = "Flame Trail",
+		Description = "Twin ribbons of fire with rising embers.",
+		Exclusive = "Flame Trail",
+	},
+	{
+		Id = "aura_galaxy",
+		Category = "Aura",
+		DisplayName = "Galaxy Trail",
+		Description = "Starry ribbons from deep space.",
+		Exclusive = "Galaxy Trail",
+	},
+	{
+		Id = "aura_rainbow",
+		Category = "Aura",
+		DisplayName = "Rainbow Royal Trail",
+		Description = "The grandest trail: a living rainbow with golden sparks.",
+		Exclusive = "Rainbow Royal Trail",
+	},
 }
 
-local Categories = { "Backpack", "Companion", "ToolSkin", "Title", "Aura", "Machine" }
+local Categories = { "Backpack", "Companion", "ToolSkin", "Title", "Nickname", "Aura", "Machine" }
 
 local byId: { [string]: Cosmetic } = {}
 for _, cosmetic in list do

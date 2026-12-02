@@ -11,7 +11,6 @@ end
 export type HeldLight = { Color: Color3, Range: number, Brightness: number, Spot: boolean? }
 
 local HeldLights: { [string]: HeldLight } = {
-	broken_lamp = { Color = rgb(255, 220, 150), Range = 12, Brightness = 0.8 },
 	frost_lantern = { Color = rgb(150, 215, 255), Range = 18, Brightness = 1.2 },
 	plasma_toaster = { Color = rgb(255, 120, 220), Range = 14, Brightness = 1 },
 	neon_gear = { Color = rgb(80, 255, 200), Range = 10, Brightness = 0.7 },

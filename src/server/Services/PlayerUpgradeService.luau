@@ -20,6 +20,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
@@ -88,13 +89,48 @@ function PlayerUpgradeService.GetSellBonus(player: Player): number
 	return PlayerUpgradeService.GetValue(player, "Haggler")
 end
 
+local WALK_BOOST = 1.5
+
+-- Server time until which the bought Run Boost lasts (profile.Data.WalkBoostUntil).
+local function walkBoostUntil(player: Player): number
+	local data = DataService.GetData(player) :: any
+	return if data ~= nil and type(data.WalkBoostUntil) == "number" then data.WalkBoostUntil else 0
+end
+
 local function applyWalkSpeed(player: Player)
 	local character = player.Character
 	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
 	if humanoid ~= nil then
 		local slow = player:GetAttribute("SlowFactor") -- inside an aurora field (SlowFieldService)
-		humanoid.WalkSpeed = PlayerUpgradeService.GetValue(player, "WalkSpeed") * (if type(slow) == "number" then slow else 1)
+		local boost = if walkBoostUntil(player) > Workspace:GetServerTimeNow() then WALK_BOOST else 1
+		humanoid.WalkSpeed = PlayerUpgradeService.GetValue(player, "WalkSpeed") * boost * (if type(slow) == "number" then slow else 1)
 	end
+end
+
+-- Speed back to normal the moment the boost runs out (also after a rejoin).
+local function scheduleWalkBoost(player: Player)
+	local untilTime = walkBoostUntil(player)
+	player:SetAttribute("WalkBoostUntil", if untilTime > 0 then untilTime else nil)
+	local left = untilTime - Workspace:GetServerTimeNow()
+	if left > 0 then
+		task.delay(left + 0.1, function()
+			if player.Parent == Players and walkBoostUntil(player) <= Workspace:GetServerTimeNow() then
+				applyWalkSpeed(player)
+			end
+		end)
+	end
+end
+
+-- Robux: walk 1.5x as fast for `seconds` more (stacks with time still left).
+function PlayerUpgradeService.AddWalkBoost(player: Player, seconds: number): boolean
+	local data = DataService.GetData(player) :: any
+	if data == nil then
+		return false
+	end
+	data.WalkBoostUntil = math.max(walkBoostUntil(player), Workspace:GetServerTimeNow()) + seconds
+	applyWalkSpeed(player)
+	scheduleWalkBoost(player)
+	return true
 end
 
 local function publish(player: Player)
@@ -106,6 +142,7 @@ local function publish(player: Player)
 	end
 	player:SetAttribute("PickupRange", PlayerUpgradeService.GetValue(player, "PickupRange"))
 	applyWalkSpeed(player)
+	scheduleWalkBoost(player)
 	CarryService.Refresh(player) -- republishes CarryMax
 end
 

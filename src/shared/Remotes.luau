@@ -50,6 +50,7 @@ local definitions: { [string]: string } = {
 	BaseAction = "RemoteEvent", -- client -> server: (requestId, action, slotId?, buildingId?)
 	SaveSettings = "RemoteEvent", -- client -> server: ({ Music, Sfx, Muted }) audio settings
 	AudioCue = "RemoteEvent", -- server -> client: (cueName) a short sound for that player
+	Knockdown = "RemoteEvent", -- server -> clients: (character, direction) a thrown item knocked a character down
 	AbilityFx = "RemoteEvent", -- server -> clients: { Effect, UserId, Position, Direction } comet / starfall
 	OnboardingSkip = "RemoteEvent", -- client -> server: () ends the tutorial
 	DailyClaim = "RemoteEvent", -- client -> server: ("Reward" | "Quest" | "Weekly", index?)
@@ -58,6 +59,10 @@ local definitions: { [string]: string } = {
 	TradeState = "RemoteEvent", -- server -> client: invite / session / closed
 	-- Cosmetics and monetization (no remote can grant anything; ownership is server-verified).
 	CosmeticEquip = "RemoteEvent", -- client -> server: (category, cosmeticId | "") equip an OWNED cosmetic
+	AchievementFx = "RemoteEvent", -- server -> client: (achievementId) a new achievement, for the reveal
+	RaceFx = "RemoteEvent", -- server -> client: ({ Place, TimeMs, Prize, Best, Racers }) your race result
+	PurchaseFx = "RemoteEvent", -- server -> client: (passOrProductKey) Studio preview of the purchase reveal
+	ShovelDig = "RemoteEvent", -- client -> server: () the Frostbite Shovel digs (ShovelService)
 }
 
 local Remotes = {}

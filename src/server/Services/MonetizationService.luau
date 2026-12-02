@@ -6,7 +6,8 @@
 	GAME PASSES (permanent, e.g. the Starter Pack)
 	  - Ownership comes ONLY from MarketplaceService:UserOwnsGamePassAsync, checked when the
 	    player's data loads (covers passes bought outside the game) and after an in-game purchase
-	    (PromptGamePassPurchaseFinished is only a hint to re-check, never proof).
+	    (PromptGamePassPurchaseFinished is only a hint to re-check, never proof). Exception: in
+	    Studio, where test purchases never become real ownership, that event grants the pass.
 	  - API errors are retried (OwnershipRetries), then re-checked in the background every
 	    OwnershipRecheck seconds while the player stays; nothing is granted unverified.
 	  - Granting is idempotent (ApplyPass): it raises the chest to at least the pass level (never
@@ -41,6 +42,7 @@ local CosmeticsService = require(script.Parent.CosmeticsService)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local MachineService = require(script.Parent.MachineService)
+local PlayerUpgradeService = require(script.Parent.PlayerUpgradeService)
 
 local MonetizationService = {}
 
@@ -57,6 +59,9 @@ local PRODUCT_HANDLERS: { [string]: (player: Player, product: any) -> boolean } 
 	end,
 	SpeedBoost = function(player: Player, product: any): boolean
 		return MachineService.AddBoost(player, product.Minutes * 60)
+	end,
+	WalkBoost = function(player: Player, product: any): boolean
+		return PlayerUpgradeService.AddWalkBoost(player, product.Minutes * 60)
 	end,
 }
 
@@ -133,6 +138,10 @@ function MonetizationService.ApplyPass(player: Player, key: string): boolean
 	if pass == nil or data == nil then
 		return false
 	end
+	-- Granted (bought, or given back by hand): no longer taken away by a Studio reset.
+	if type((data :: any).RevokedPasses) == "table" then
+		(data :: any).RevokedPasses[key] = nil
+	end
 	local grant = pass.Grant or {}
 	local ok = true
 	if grant.ChestLevel ~= nil then
@@ -170,6 +179,11 @@ end
 local function verifyPass(player: Player, key: string)
 	local pass = (MonetizationConfig.GamePasses :: any)[key]
 	if pass == nil or pass.GamePassId == 0 then
+		return
+	end
+	-- Taken away by a Studio reset (Services/ProgressReset) until it is bought again.
+	local data = DataService.GetData(player) :: any
+	if data ~= nil and type(data.RevokedPasses) == "table" and data.RevokedPasses[key] then
 		return
 	end
 	local delays = MonetizationConfig.OwnershipRetries
@@ -242,7 +256,18 @@ function MonetizationService.Start()
 		end
 		for key, pass in MonetizationConfig.GamePasses do
 			if pass.GamePassId == passId then
-				task.spawn(verifyPass, player, key) -- the event is a hint; Roblox's answer decides
+				local data = DataService.GetData(player) :: any
+				if data ~= nil and type(data.RevokedPasses) == "table" then
+					data.RevokedPasses[key] = nil
+				end
+				if RunService:IsStudio() then
+					-- Studio test purchases are simulated: this event fires, but Roblox never records
+					-- the pass as owned (test players do not even have real accounts), so the check
+					-- below would always say no. In Studio only, the event itself grants the pass.
+					MonetizationService.ApplyPass(player, key)
+				else
+					task.spawn(verifyPass, player, key) -- the event is a hint; Roblox's answer decides
+				end
 			end
 		end
 	end)

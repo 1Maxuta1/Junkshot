@@ -42,6 +42,12 @@ function Builder.part(
 	}
 end
 
+-- The same part, polished: it mirrors the sky (0 = matte, 1 = mirror).
+function Builder.shiny(spec: Types.JunkPartSpec, reflectance: number): Types.JunkPartSpec
+	spec.Reflectance = reflectance
+	return spec
+end
+
 -- Like part(), placed by a whole CFrame (handy for rings of pieces around a center).
 function Builder.at(shape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material, cframe: CFrame): Types.JunkPartSpec
 	local x, y, z = cframe:ToEulerAnglesXYZ()

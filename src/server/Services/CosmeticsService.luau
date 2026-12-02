@@ -22,6 +22,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CosmeticsConfig = require(ReplicatedStorage.Shared.Config.CosmeticsConfig)
+local TrailStyles = require(ReplicatedStorage.Shared.Config.TrailStyles)
 local BackpackModels = require(ReplicatedStorage.Shared.Util.BackpackModels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
@@ -29,7 +30,7 @@ local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local DataService = require(script.Parent.DataService)
 local RemoteGuard = require(script.Parent.RemoteGuard)
-local CosmeticModels = require(script.Parent.Cosmetics.CosmeticModels)
+local CosmeticModels = require(ReplicatedStorage.Shared.Util.CosmeticModels)
 
 local CosmeticsService = {}
 
@@ -88,7 +89,130 @@ local function publish(player: Player)
 	end
 end
 
--- Builds the worn cosmetics (backpack, shovel, title) on the current character.
+local TEXTURES = {
+	sparkle = "rbxasset://textures/particles/sparkles_main.dds",
+	fire = "rbxasset://textures/particles/fire_main.dds",
+	smoke = "rbxasset://textures/particles/smoke_main.dds",
+}
+
+-- Deeper, stronger colors: bright pastel ribbons disappear against white snow.
+local function deepen(color: Color3): Color3
+	local h, s, v = color:ToHSV()
+	if s < 0.12 then
+		return Color3.fromHSV(h, s, v * 0.92) -- white cores stay light
+	end
+	return Color3.fromHSV(h, math.min(1, s * 1.25 + 0.15), v * 0.82)
+end
+
+local function sequence(colors: { Color3 }): ColorSequence
+	if #colors < 2 then
+		return ColorSequence.new(colors[1])
+	end
+	local points = {}
+	for index, color in colors do
+		table.insert(points, ColorSequenceKeypoint.new((index - 1) / (#colors - 1), color))
+	end
+	return ColorSequence.new(points)
+end
+
+-- The trail: ribbons and particles on an invisible part welded to the torso. The tags let the
+-- clients animate it (client/CompanionController).
+local function buildTrail(style: TrailStyles.Style, torso: BasePart, folder: Instance)
+	local holder = Instance.new("Part")
+	holder.Name = "Aura"
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.Transparency = 1
+	holder.CanCollide, holder.CanQuery, holder.CanTouch = false, false, false
+	holder.Massless = true
+	holder.CFrame = torso.CFrame
+	local function attachment(y: number, z: number): Attachment
+		local a = Instance.new("Attachment")
+		a.Position = Vector3.new(0, y, z)
+		a.Parent = holder
+		return a
+	end
+	for index, band in style.Bands do
+		local z = 0.7 + index * 0.02 -- thin cores in front of the wide ribbons
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = attachment(band.High, z), attachment(band.Low, z)
+		local colors = {}
+		for i, color in band.Colors do
+			colors[i] = deepen(color)
+		end
+		trail.Color = sequence(colors)
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, band.Fade * 0.4),
+			NumberSequenceKeypoint.new(0.6, math.min(band.Fade * 0.4 + 0.2, 0.7)),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		trail.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.7, 0.75),
+			NumberSequenceKeypoint.new(1, 0.15),
+		})
+		trail.Lifetime = band.Life
+		trail.MinLength = 0.08
+		trail.LightEmission = 0.25 -- solid color, not a glow that turns white on snow
+		trail.LightInfluence = 0
+		trail.FaceCamera = true
+		trail.Parent = holder
+		if band.Rainbow then
+			trail:SetAttribute("Hue", band.Hue or 0)
+			CollectionService:AddTag(trail, "RainbowTrail")
+		end
+	end
+	for _, spec in style.Particles do
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = (TEXTURES :: any)[spec.Texture] or TEXTURES.sparkle
+		e.Color = sequence(spec.Colors)
+		e.Rate = spec.Rate
+		e.Lifetime = NumberRange.new(spec.Life * 0.7, spec.Life)
+		e.Speed = NumberRange.new(spec.Speed * 0.5, spec.Speed)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Acceleration = Vector3.new(0, spec.Rise, 0)
+		e.Size = NumberSequence.new(spec.Size, 0)
+		e.Transparency = NumberSequence.new(if spec.Texture == "smoke" then 0.45 else 0, 1)
+		e.Rotation = NumberRange.new(0, 360)
+		e.LightEmission = 1
+		e.LightInfluence = 0
+		e.Enabled = false -- the clients switch it on while the player moves
+		e.Parent = attachment(spec.Height, 0.8)
+		CollectionService:AddTag(e, "TrailParticle")
+	end
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = torso, holder
+	weld.Parent = holder
+	holder.Parent = folder
+end
+
+local function buildNickname(name: string, head: BasePart, folder: Instance)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Nickname"
+	gui.Adornee = head
+	gui.Size = UDim2.fromOffset(240, 30)
+	gui.StudsOffset = Vector3.new(0, 2.1, 0)
+	gui.MaxDistance = 100
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.Text = `✦ {name} ✦`
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	local outline = Instance.new("UIStroke")
+	outline.Color = Color3.fromRGB(20, 22, 46)
+	outline.Thickness = 2.5
+	outline.Parent = label
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = sequence({ Color3.fromHSV(0, 0.7, 1), Color3.fromHSV(0.33, 0.7, 1), Color3.fromHSV(0.66, 0.7, 1) })
+	gradient.Parent = label
+	CollectionService:AddTag(gradient, "RainbowName")
+	label.Parent = gui
+	gui.Parent = folder
+end
+
+-- Builds the worn cosmetics (backpack, shovel, title, name, trail) on the current character.
 local function dress(player: Player)
 	local character = player.Character
 	if character == nil then
@@ -139,48 +263,21 @@ local function dress(player: Player)
 		pack.Parent = folder
 	end
 	player:SetAttribute("PackWorn", pack ~= nil or CosmeticsService.GetEquipped(player, "Backpack") ~= nil) -- items are inside
-	-- The aura: a trail on an invisible part welded to the torso.
-	if CosmeticsService.GetEquipped(player, "Aura") ~= nil then
-		local holder = Instance.new("Part")
-		holder.Name = "Aura"
-		holder.Size = Vector3.new(0.2, 0.2, 0.2)
-		holder.Transparency = 1
-		holder.CanCollide, holder.CanQuery, holder.CanTouch = false, false, false
-		holder.Massless = true
-		holder.CFrame = torso.CFrame
-		local colors = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 255, 200)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 190, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(175, 110, 255)),
-		})
-		for _, band in { { 1.1, 0.35 }, { -0.1, -0.75 }, { -1.3, -1.9 } } do
-			local high, low = Instance.new("Attachment"), Instance.new("Attachment")
-			high.Position, low.Position = Vector3.new(0, band[1], 0.7), Vector3.new(0, band[2], 0.7)
-			high.Parent, low.Parent = holder, holder
-			local trail = Instance.new("Trail")
-			trail.Attachment0, trail.Attachment1 = high, low
-			trail.Color = colors
-			trail.Transparency = NumberSequence.new(0.35, 1)
-			trail.WidthScale = NumberSequence.new(1, 0.2)
-			trail.Lifetime = 0.9
-			trail.LightEmission = 1
-			trail.FaceCamera = true
-			trail.Parent = holder
-		end
-		local sparks = Instance.new("ParticleEmitter")
-		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		sparks.Color = colors
-		sparks.Rate = 7
-		sparks.Lifetime = NumberRange.new(0.8, 1.4)
-		sparks.Speed = NumberRange.new(0.5, 1.5)
-		sparks.SpreadAngle = Vector2.new(180, 180)
-		sparks.Size = NumberSequence.new(0.35, 0)
-		sparks.LightEmission = 1
-		sparks.Parent = holder
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = torso, holder
-		weld.Parent = holder
-		holder.Parent = folder
+	local auraId = CosmeticsService.GetEquipped(player, "Aura")
+	local style = if auraId ~= nil then TrailStyles[auraId] else nil
+	if style ~= nil then
+		buildTrail(style, torso, folder)
+	end
+	-- A rainbow name instead of Roblox's plain one.
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local rainbowName = CosmeticsService.GetEquipped(player, "Nickname") ~= nil and head ~= nil and head:IsA("BasePart")
+	if humanoid ~= nil then
+		humanoid.DisplayDistanceType = if rainbowName
+			then Enum.HumanoidDisplayDistanceType.None
+			else Enum.HumanoidDisplayDistanceType.Viewer
+	end
+	if rainbowName then
+		buildNickname(player.DisplayName, head :: BasePart, folder)
 	end
 	local titleId = CosmeticsService.GetEquipped(player, "Title")
 	local title = if titleId ~= nil then CosmeticsConfig.Get(titleId) else nil

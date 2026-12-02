@@ -223,6 +223,38 @@ local function sit(entry: any, player: Player)
 		return
 	end
 	seat:Sit(humanoid)
+	Gadget.RoyalDelivery(entry, player)
+end
+
+-- Golden Throne bonus: its owner sitting down calls a scrap delivery to the yard, once per
+-- RefillCooldown per player (in memory: a new server starts with the bonus ready). When the
+-- yard is already full nothing comes and the charge is kept.
+local lastRoyal: { [number]: number } = {}
+
+function Gadget.RoyalDelivery(entry: any, player: Player): boolean
+	local cooldown = entry.Behavior.Gadget.RefillCooldown
+	if cooldown == nil or player ~= entry.Owner then
+		return false
+	end
+	local userId = player.UserId
+	local now = os.clock()
+	local left = (lastRoyal[userId] or -math.huge) + cooldown - now
+	if left > 0 then
+		api.Notify(player, `Next royal scrap delivery in {math.ceil(left / 60)} min`)
+		return false
+	end
+	lastRoyal[userId] = now -- taken before the delivery yields: no double call
+	task.spawn(function()
+		local spawned = JunkService.DeliverNow()
+		if spawned > 0 then
+			api.Notify(player, `Royal order: {spawned} new scrap in the yard!`)
+			Gadget.Fire(entry)
+		else
+			lastRoyal[userId] = nil
+			api.Notify(player, "The yard is already full of scrap")
+		end
+	end)
+	return true
 end
 
 ---------------------------------------------------------------------------------------------

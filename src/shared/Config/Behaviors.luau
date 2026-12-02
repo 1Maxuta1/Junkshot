@@ -229,7 +229,9 @@ local Behaviors = {
 	-- Gadgets: placed, press E (server Behaviors/Gadget, client GadgetController).
 	-- Cycle: the prompt always offers the next entry of Modes; Modes[1] = the idle state.
 	["Deploy.Throne"] = { Kind = "Gadget", Mode = "Place", Model = "GoldenThrone", Storable = true, FacePlayer = true,
-		Gadget = { Effect = "Throne", Action = "Sit", Label = "Sit" } },
+		-- RefillCooldown: when its OWNER sits down, a scrap delivery comes to the yard at once,
+		-- at most once per this many seconds per player. Others may sit, without the bonus.
+		Gadget = { Effect = "Throne", Action = "Sit", Label = "Sit", RefillCooldown = 20 * 60 } },
 	["Deploy.Teleport"] = { Kind = "Gadget", Mode = "Place", Model = "Item:teleport_pad:2", Storable = true, FacePlayer = true,
 		Gadget = { Effect = "Teleporter", Action = "Teleport", Label = "Teleport", TravelCooldown = 5 } },
 	["Deploy.CrystalSnowman"] = { Kind = "Gadget", Mode = "Place", Model = "Item:crystal_snowman:2", Storable = true, FacePlayer = true,

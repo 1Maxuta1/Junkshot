@@ -13,6 +13,7 @@ local KlunksFormat = require(ReplicatedStorage.Shared.Util.KlunksFormat)
 local Preview = require(script.Parent.Parent.Preview)
 local UpgradeModels = require(script.Parent.Parent.UpgradeModels)
 local Theme = require(script.Parent.Parent.Theme)
+local ShopController = require(script.Parent.Parent.Parent.ShopController)
 local Widgets = require(script.Parent.Widgets)
 
 local UpgradesTab = {}
@@ -116,14 +117,14 @@ function UpgradesTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.
 	robuxHeader.LayoutOrder = 0 -- Robux offers are always first
 
 	-- passes first (1..), then products (10..)
-	local offers: { { Frame: GuiObject, Entry: any } } = {} -- the Robux rows
+	local offers: { { Frame: GuiObject, Entry: any, Row: Row, Key: string? } } = {} -- the Robux rows
 	local order = 10
 	for key, product in MonetizationConfig.Products do
 		if not product.ShowInMachine then
 			continue
 		end
 		local entry = row(order, product.DisplayName, Theme.Colors.Success)
-		table.insert(offers, { Frame = entry.Info.Parent :: GuiObject, Entry = product })
+		table.insert(offers, { Frame = entry.Info.Parent :: GuiObject, Entry = product, Row = entry, Key = nil })
 		order += 1
 		local available = product.ProductId ~= 0
 		entry.Info.Text = `<b>{product.DisplayName}</b>\n{product.Description}`
@@ -141,7 +142,7 @@ function UpgradesTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.
 			continue
 		end
 		local entry = row(order, pass.DisplayName, Theme.Colors.Success)
-		table.insert(offers, { Frame = entry.Info.Parent :: GuiObject, Entry = pass })
+		table.insert(offers, { Frame = entry.Info.Parent :: GuiObject, Entry = pass, Row = entry, Key = key })
 		order += 1
 		local available = pass.GamePassId ~= 0
 		entry.Info.Text = `<b>{pass.DisplayName}</b>\n{pass.Description}`
@@ -156,7 +157,16 @@ function UpgradesTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.
 
 	local function render(view: Widgets.View)
 		for _, offer in offers do
-			offer.Frame.Visible = MonetizationConfig.AllowedFor(game:GetService("Players").LocalPlayer, offer.Entry)
+			local player = game:GetService("Players").LocalPlayer
+			offer.Frame.Visible = MonetizationConfig.AllowedFor(player, offer.Entry)
+			local isPass = offer.Key ~= nil
+			local id = if isPass then offer.Entry.GamePassId else offer.Entry.ProductId
+			local owned = isPass and player:GetAttribute(`Pass_{offer.Key}`) == true
+			-- the price on the button (the live one once Roblox has answered)
+			offer.Row.Label.Text = if owned then "OWNED"
+				elseif id == 0 then "SOON"
+				else ShopController.PriceText(if isPass then "pass" else "product", id, offer.Entry.PriceRobux)
+			offer.Row.Button.BackgroundColor3 = if owned or id == 0 then Theme.Colors.InkSoft else Theme.Colors.Success
 		end
 		for upgradeId, entry in upgradeRows do
 			local definition = (MachineConfig.Upgrades :: any)[upgradeId]

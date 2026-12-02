@@ -113,7 +113,7 @@ end
 local function readGlobal()
 	local current = store
 	if current == nil then
-		setRows("Global", {}, "Appears in the published game")
+		setRows("Global", {}, "") -- Studio test sessions have no global list
 		return
 	end
 	local ok, pages = pcall(function()

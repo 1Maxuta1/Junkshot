@@ -393,11 +393,12 @@ local function finishRewards(points: { [number]: BasePart }, startCount: number)
 		end
 		place += 1
 		local prize = RaceService.PrizeFor(place, startCount)
-		RaceService.Finished:Fire(player)
+		RaceService.Finished:Fire(player, place)
 		local best = RaceService.SaveResult(player, racer.TimeMs, place == 1 and startCount >= RaceConfig.MinForPrizes)
 		if best then
 			prize += RaceConfig.RecordBonus
 		end
+		Remotes.GetEvent("RaceFx"):FireClient(player, { Place = place, TimeMs = racer.TimeMs, Prize = prize, Best = best, Racers = startCount })
 		EconomyService.Earn(player, prize, "Race", HttpService:GenerateGUID(false))
 		EconomyService.Message(player, `Place {place}: {formatMs(racer.TimeMs)} - you won {prize}!`
 			.. (if best then " New personal best!" else ""), "Success")

@@ -53,6 +53,8 @@ local CONTROLLER_NAMES = {
 	"LeaderboardController",
 	"UpgradeController",
 	"ContainerController",
+	"ShovelController",
+	"AchievementController",
 }
 
 for _, name in CONTROLLER_NAMES do

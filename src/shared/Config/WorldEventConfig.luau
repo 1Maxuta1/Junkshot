@@ -58,6 +58,17 @@ local WorldEventConfig = {
 			Duration = 90,
 			RewardRarity = "Rare",
 		},
+		-- Golden Fox (added 2026-12-01): never picked by weight. Once per Every seconds it takes
+		-- the place of a regular creature (on the first free slot after the hour is up).
+		-- Epic, not Legendary: an hourly Legendary would add +50-100% to the Legendary supply.
+		GoldenFox = {
+			DisplayName = "Golden Fox",
+			Model = "GoldenFox",
+			Weight = 0,
+			Every = 60 * 60,
+			Duration = 120,
+			RewardRarity = "Epic",
+		},
 	},
 }
 

@@ -39,6 +39,7 @@ local Ballistics = require(ReplicatedStorage.Shared.Util.Ballistics)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 -- `script` is this folder's init module, so sibling controllers are children of script.Parent.
+local AudioController = require(script.Parent.AudioController)
 local CarryController = require(script.Parent.CarryController)
 local InputController = require(script.Parent.InputController)
 local NotifyController = require(script.Parent.NotifyController)
@@ -505,7 +506,63 @@ end
 -- Start
 ---------------------------------------------------------------------------------------------
 
+-- A thrown item knocked the local character down (the server decided; we own the physics).
+-- Falls over away from the item, lies there for Knockdown.Duration seconds, gets up.
+-- The server already made the body a rag doll (loose joints); everyone nearby hears an "oof".
+local knockToken = 0
+
+-- The built-in Roblox "oof", at a moderate volume (scaled by the effects setting).
+local OOF = table.freeze({ SoundId = "rbxasset://sounds/oof.ogg", Volume = 0.35 })
+
+local function knockedDown(character: any, direction: any)
+	if typeof(character) ~= "Instance" or not character:IsA("Model") or typeof(direction) ~= "Vector3" then
+		return
+	end
+	local torso = character:FindFirstChild("HumanoidRootPart")
+	if torso ~= nil then
+		AudioController.PlayAt(OOF, torso, false, 60)
+	end
+	if character ~= localPlayer.Character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or root == nil or not root:IsA("BasePart") or humanoid.Health <= 0 then
+		return
+	end
+	local config = GameConfig.Throw.Knockdown
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	flat = if flat.Magnitude > 1e-3 then flat.Unit else -root.CFrame.LookVector
+	knockToken += 1
+	local token = knockToken
+	humanoid:ChangeState(Enum.HumanoidStateType.Physics) -- the humanoid stops holding itself up
+	root.AssemblyLinearVelocity = flat * config.Push + Vector3.new(0, config.Lift, 0)
+	root.AssemblyAngularVelocity = flat:Cross(Vector3.yAxis) * -6 -- tips over away from the hit
+	-- The humanoid keeps switching limb collisions off: hold them on while we lie there, so the
+	-- loose limbs rest on the ground instead of sinking into it.
+	local limbs: { BasePart } = {}
+	for _, child in character:GetChildren() do
+		if child:IsA("BasePart") and child ~= root then
+			table.insert(limbs, child)
+		end
+	end
+	local collide = RunService.Stepped:Connect(function()
+		for _, limb in limbs do
+			limb.CanCollide = true
+		end
+	end)
+	task.delay(config.Duration, function()
+		collide:Disconnect()
+		if token ~= knockToken or humanoid.Parent == nil or humanoid.Health <= 0 then
+			return
+		end
+		root.AssemblyAngularVelocity = Vector3.zero
+		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end)
+end
+
 function ThrowController.Start()
+	Remotes.GetEvent("Knockdown").OnClientEvent:Connect(knockedDown)
 	local folder = Instance.new("Folder")
 	folder.Name = VISUALS_FOLDER_NAME
 	folder.Parent = Workspace

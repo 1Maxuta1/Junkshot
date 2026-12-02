@@ -1,0 +1,97 @@
+@import url('https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Lilita+One&display=block');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b1530; }
+
+.stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+
+/* The game frame: upscaled, sharpened, punchier colours. */
+.frame {
+	position: absolute; inset: 0; width: 100%; height: 100%;
+	object-fit: cover;
+	filter: url(#sharpen) saturate(1.28) contrast(1.08) brightness(1.03);
+}
+/* Soft dark edges keep the eye in the middle and the text readable. */
+.vignette {
+	position: absolute; inset: 0;
+	background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(5,10,35,0.55) 100%);
+}
+.shade-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 420px;
+	background: linear-gradient(to top, rgba(8,14,40,0.82), rgba(8,14,40,0)); }
+.shade-top { position: absolute; left: 0; right: 0; top: 0; height: 300px;
+	background: linear-gradient(to bottom, rgba(8,14,40,0.55), rgba(8,14,40,0)); }
+
+/* Light rays behind a subject (conic burst). */
+.rays { position: absolute; border-radius: 50%; mix-blend-mode: screen; opacity: 0.55;
+	background: repeating-conic-gradient(from 0deg, rgba(255,240,170,0.75) 0deg 7deg, rgba(255,240,170,0) 7deg 20deg);
+	-webkit-mask: radial-gradient(circle, #000 10%, transparent 68%); mask: radial-gradient(circle, #000 10%, transparent 68%); }
+.glow { position: absolute; border-radius: 50%; mix-blend-mode: screen; filter: blur(30px); }
+
+/* Big chunky outlined title text. */
+.title {
+	position: absolute; font-family: 'Luckiest Guy', 'Lilita One', Impact, sans-serif;
+	line-height: 0.9; letter-spacing: 2px; text-transform: uppercase;
+	color: #fff; paint-order: stroke fill; -webkit-text-stroke: 26px #14102a;
+	text-shadow: 0 14px 0 #14102a, 0 22px 30px rgba(0,0,0,0.55);
+}
+.title .y { color: #ffd23a; }
+.title .o { color: #ff8a1f; }
+.title .g { background: linear-gradient(#fff7b0, #ffd23a 45%, #ff9f1a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.title .p { background: linear-gradient(#ffe0ff, #ff7cf3 45%, #b04dff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.title .b { background: linear-gradient(#e6fbff, #5fe0ff 50%, #2f8cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.title .r { background: linear-gradient(#fff0d0, #ff6b4a 50%, #e8233a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.sub {
+	position: absolute; font-family: 'Lilita One', 'Luckiest Guy', sans-serif; text-transform: uppercase;
+	color: #fff; paint-order: stroke fill; -webkit-text-stroke: 14px #14102a; letter-spacing: 1px;
+	text-shadow: 0 8px 0 #14102a;
+}
+
+/* Sticker chip (rarity / badge). */
+.chip {
+	position: absolute; font-family: 'Lilita One', sans-serif; text-transform: uppercase; color: #fff;
+	padding: 10px 30px 14px; border-radius: 22px; border: 7px solid #14102a;
+	box-shadow: 0 10px 0 #14102a, 0 16px 30px rgba(0,0,0,0.45);
+	font-size: 54px; letter-spacing: 1px;
+	-webkit-text-stroke: 8px #14102a; paint-order: stroke fill;
+}
+
+/* JUNKSHOT logo: a riveted scrap-metal plate with a snowy top. */
+.logo {
+	position: absolute; left: 44px; top: 40px; transform: rotate(-4deg);
+	padding: 22px 46px 26px; border-radius: 22px; border: 8px solid #14102a;
+	background: linear-gradient(160deg, #ffb347 0%, #ff8a1f 48%, #d95b12 100%);
+	box-shadow: inset 0 -10px 0 rgba(0,0,0,0.2), inset 0 8px 0 rgba(255,255,255,0.35), 0 12px 0 #14102a, 0 20px 34px rgba(0,0,0,0.5);
+}
+.logo::before { /* snow cap */
+	content: ""; position: absolute; left: -6px; right: -6px; top: -20px; height: 34px;
+	background: #fff; border: 7px solid #14102a; border-bottom: none;
+	border-radius: 30px 40px 6px 6px;
+	-webkit-mask: radial-gradient(circle at 12% 100%, transparent 14px, #000 15px) , linear-gradient(#000, #000);
+}
+.logo .word {
+	position: relative; font-family: 'Luckiest Guy', sans-serif; font-size: 92px; line-height: 0.9; letter-spacing: 3px;
+	color: #fff; paint-order: stroke fill; -webkit-text-stroke: 14px #14102a; text-shadow: 0 8px 0 #14102a;
+}
+.logo .word span { color: #ffe15a; }
+.logo .bolt { position: absolute; width: 22px; height: 22px; border-radius: 50%;
+	background: radial-gradient(circle at 35% 35%, #fff, #b8c2d6 45%, #5b6680); border: 4px solid #14102a; }
+
+/* Comic burst. */
+.burst { position: absolute; }
+.burst svg { width: 100%; height: 100%; overflow: visible; }
+.burst .label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+	font-family: 'Luckiest Guy', sans-serif; color: #fff; paint-order: stroke fill;
+	-webkit-text-stroke: 18px #14102a; text-shadow: 0 10px 0 #14102a; }
+
+.arrow { position: absolute; }
+.arrow svg { width: 100%; height: 100%; overflow: visible; }
+
+.speed { position: absolute; height: 14px; border-radius: 10px; background: #fff; border: 5px solid #14102a; }
+.snow { position: absolute; color: #fff; font-family: Arial, sans-serif; opacity: 0.9; text-shadow: 0 0 10px rgba(255,255,255,0.8); }
+
+/* Gradient words are two layers (common.js): a dark outlined copy with the depth shadow
+   behind, and the clean gradient fill on top (background-clip text cannot keep a stroke). */
+.title .two { position: relative; display: inline-block; }
+.title .two .back { color: #14102a; background: none; }
+.title .two .front { position: absolute; left: 0; top: 0; -webkit-text-stroke: 0; text-shadow: none; }

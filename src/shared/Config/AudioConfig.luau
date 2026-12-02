@@ -56,7 +56,9 @@ local AudioConfig = {
 		Range = 120,
 	},
 	CueCooldown = 0.8, -- seconds: the same cue never plays more often than this
-	Defaults = { Music = 0.6, Sfx = 0.8, Muted = false, Graphics = "Auto" }, -- the player's own settings (0..1); Graphics: Auto | Lite | Full (client GraphicsController)
+	-- The player's own settings (0..1); Graphics: Auto | Lite | Full (client GraphicsController);
+	-- Knockdown: thrown items knock players down (false = you cannot knock anyone and nobody knocks you).
+	Defaults = { Music = 0.6, Sfx = 0.8, Muted = false, Graphics = "Auto", Knockdown = true },
 }
 
 local function deepFreeze(value: any)

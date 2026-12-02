@@ -29,11 +29,14 @@
 	          Fired when the flight time is over. Future systems can react to `hit`.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ballistics = require(ReplicatedStorage.Shared.Util.Ballistics)
@@ -61,6 +64,8 @@ ThrowService.Landed = Signal.new() -- (thrower: Player, record: CarriedJunk, pos
 local started = false
 local fxRemote: RemoteEvent? = nil
 local lastThrowAt: { [Player]: number } = {}
+local track: (flight: any) -> () -- Knockdown section below
+local setRagdoll: (character: Model, on: boolean) -> ()
 
 local function isFiniteVector(value: any): boolean
 	return typeof(value) == "Vector3"
@@ -175,6 +180,8 @@ function ThrowService.TryThrow(player: Player, uid: any, aimTarget: any): (boole
 		Uid = record.Uid,
 		Lifetime = GameConfig.Junk.DroppedLifetime,
 		LockedFor = flightTime,
+		-- Legendary+ and crafted items cannot be picked up by other players.
+		ReservedFor = if ItemConfig.IsProtected(record.Id) then player.UserId else nil,
 		-- Runs after the object is placed but before it replicates, so clients get the event first.
 		BeforeParent = function(model: Model)
 			sendFx({
@@ -201,12 +208,215 @@ function ThrowService.TryThrow(player: Player, uid: any, aimTarget: any): (boole
 		return false, ThrowService.Errors.NoLanding
 	end
 
+	track({
+		Thrower = player,
+		Origin = origin,
+		Velocity = velocity,
+		SlowPoints = slowPoints,
+		Started = os.clock(),
+		FlightTime = flightTime,
+	})
+
 	local landedAt = model:GetPivot().Position
 	local hitInstance = hit.Instance
 	task.delay(flightTime, function()
 		ThrowService.Landed:Fire(player, record, landedAt, hitInstance)
 	end)
 	return true, nil
+end
+
+---------------------------------------------------------------------------------------------
+-- Knockdown: while an item flies, the server follows the same arc and checks the other
+-- characters near it. The first one it touches falls down for Knockdown.Duration seconds
+-- (nothing is taken from them; the item still lands where it was going to land).
+-- Players: their own client does the fall (it owns the character's physics; event Knockdown).
+-- NPCs tagged KNOCK_TAG (Studio test dummies): the server does it.
+---------------------------------------------------------------------------------------------
+
+local KNOCK_TAG = "KnockdownTarget"
+
+type Flight = {
+	Thrower: Player,
+	Origin: Vector3,
+	Velocity: Vector3,
+	SlowPoints: { { number } }?,
+	Started: number,
+	FlightTime: number,
+}
+
+local flights: { Flight } = {}
+local flightLoop: RBXScriptConnection? = nil
+local immuneUntil: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function knockdownOn(player: Player): boolean
+	return player:GetAttribute("Knockdown") ~= false
+end
+
+-- Living humanoids that a flight from `thrower` may knock down right now.
+local function targets(thrower: Player): { Model }
+	local list: { Model } = {}
+	for _, player in Players:GetPlayers() do
+		if player ~= thrower and player.Character ~= nil and knockdownOn(player) then
+			table.insert(list, player.Character)
+		end
+	end
+	for _, npc in CollectionService:GetTagged(KNOCK_TAG) do
+		if npc:IsA("Model") and npc:IsDescendantOf(Workspace) then
+			table.insert(list, npc)
+		end
+	end
+	return list
+end
+
+-- Ragdoll: every body joint (not the root joint) is let go, so the character flops over like a
+-- rag doll. Done on the server so everyone sees the same thing; `false` puts the joints back.
+--   AnimationConstraint rigs (Roblox avatar joints): switch the constraint off; the ball sockets
+--     the avatar already has keep the limbs attached.
+--   Motor6D rigs (older characters, built NPCs): add a ball socket and switch the motor off.
+local RAGDOLL = "Ragdoll"
+
+function setRagdoll(character: Model, on: boolean)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if on and humanoid ~= nil and humanoid.RequiresNeck then
+		humanoid:SetAttribute("RagdollNeck", true) -- a loose neck must not kill
+		humanoid.RequiresNeck = false
+	end
+	for _, joint in character:GetDescendants() do
+		if joint.Name == "Root" or joint.Name == "RootJoint" then
+			continue
+		end
+		if joint:IsA("AnimationConstraint") then
+			joint.Enabled = not on
+		elseif joint:IsA("Motor6D") and joint.Part0 ~= nil and joint.Part1 ~= nil then
+			local name = RAGDOLL .. joint.Name
+			local existing = (joint.Parent :: Instance):FindFirstChild(name)
+			if on and existing == nil then
+				local a0 = Instance.new("Attachment")
+				a0.Name = name .. "0"
+				a0.CFrame = joint.C0
+				a0.Parent = joint.Part0
+				local a1 = Instance.new("Attachment")
+				a1.Name = name .. "1"
+				a1.CFrame = joint.C1
+				a1.Parent = joint.Part1
+				local socket = Instance.new("BallSocketConstraint")
+				socket.Name = name
+				socket.Attachment0 = a0
+				socket.Attachment1 = a1
+				socket.LimitsEnabled = true
+				socket.UpperAngle = 75
+				socket.TwistLimitsEnabled = true
+				socket.TwistLowerAngle = -50
+				socket.TwistUpperAngle = 50
+				socket.Parent = joint.Parent
+				joint.Enabled = false
+			elseif not on and existing ~= nil then
+				existing:Destroy()
+				for suffix, part in { ["0"] = joint.Part0, ["1"] = joint.Part1 } do
+					local attachment = (part :: BasePart):FindFirstChild(name .. suffix)
+					if attachment ~= nil then
+						attachment:Destroy()
+					end
+				end
+				joint.Enabled = true
+			end
+		end
+	end
+	-- Limbs collide while loose (otherwise they sink into the ground); back to normal after.
+	for _, part in character:GetChildren() do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			if on then
+				part:SetAttribute("RagdollCollide", part.CanCollide)
+				part.CanCollide = true
+			elseif part:GetAttribute("RagdollCollide") ~= nil then
+				part.CanCollide = part:GetAttribute("RagdollCollide") == true
+				part:SetAttribute("RagdollCollide", nil)
+			end
+		end
+	end
+	if not on and humanoid ~= nil and humanoid:GetAttribute("RagdollNeck") then
+		humanoid:SetAttribute("RagdollNeck", nil)
+		humanoid.RequiresNeck = true
+	end
+end
+
+local function knock(character: Model, direction: Vector3): boolean
+	local config = GameConfig.Throw.Knockdown
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or root == nil or not root:IsA("BasePart") or humanoid.Health <= 0 or humanoid.Sit then
+		return false
+	end
+	local now = os.clock()
+	if (immuneUntil[character] or 0) > now then
+		return false
+	end
+	immuneUntil[character] = now + config.Duration + config.Immunity
+	setRagdoll(character, true)
+	-- Every client hears the oof; the victim's own client also does the fall (it owns the physics).
+	Remotes.GetEvent("Knockdown"):FireAllClients(character, direction)
+	local player = Players:GetPlayerFromCharacter(character)
+	if player == nil then
+		-- A server NPC: the server owns its physics.
+		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+		root.AssemblyLinearVelocity = direction * config.Push + Vector3.new(0, config.Lift, 0)
+	end
+	task.delay(config.Duration, function()
+		if character.Parent == nil then
+			return
+		end
+		setRagdoll(character, false)
+		if player == nil and humanoid.Health > 0 then
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end)
+	return true
+end
+
+local function stepFlights()
+	local config = GameConfig.Throw.Knockdown
+	local gravity = Ballistics.GetGravity()
+	local now = os.clock()
+	for index = #flights, 1, -1 do
+		local flight = flights[index]
+		local elapsed = now - flight.Started
+		local done = elapsed >= flight.FlightTime or flight.Thrower.Parent ~= Players or not knockdownOn(flight.Thrower)
+		if not done then
+			local arcTime = if flight.SlowPoints ~= nil then Ballistics.ArcTime(flight.SlowPoints, elapsed) else elapsed
+			local position = Ballistics.PositionAt(flight.Origin, flight.Velocity, gravity, arcTime)
+			for _, character in targets(flight.Thrower) do
+				local root = character:FindFirstChild("HumanoidRootPart")
+				if root ~= nil and root:IsA("BasePart") then
+					local offset = position - root.Position
+					local sideways = Vector3.new(offset.X, 0, offset.Z)
+					if sideways.Magnitude <= config.HitRadius and math.abs(offset.Y) <= config.HitHeight then
+						local push = Vector3.new(flight.Velocity.X, 0, flight.Velocity.Z)
+						if knock(character, if push.Magnitude > 1e-3 then push.Unit else Vector3.zAxis) then
+							done = true -- one item knocks down one character
+							break
+						end
+					end
+				end
+			end
+		end
+		if done then
+			table.remove(flights, index)
+		end
+	end
+	if #flights == 0 and flightLoop ~= nil then
+		flightLoop:Disconnect()
+		flightLoop = nil
+	end
+end
+
+function track(flight: Flight)
+	if not knockdownOn(flight.Thrower) then
+		return
+	end
+	table.insert(flights, flight)
+	if flightLoop == nil then
+		flightLoop = RunService.Heartbeat:Connect(stepFlights)
+	end
 end
 
 -- True while the thrown object exists but is still locked (flying).

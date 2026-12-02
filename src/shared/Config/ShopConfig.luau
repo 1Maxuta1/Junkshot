@@ -5,7 +5,7 @@
 	Entry fields
 	  Id             stable key (sent by the client; never rename a shipped one)
 	  Category       one of Categories (UI tab section)
-	  ItemId         the item delivered (into the hands, or base storage when hands are full)
+	  ItemId         the item delivered (into the hands; with full hands the purchase is refused)
 	  Price          explicit price; when nil: ItemValue.SellPrice(ItemId) x BuyMultiplier,
 	                 rounded up to 5 (always far above what the item sells for: no arbitrage)
 	  RequiredLevel  player level needed (Config/Progression), default 1
@@ -24,7 +24,7 @@ export type Entry = {
 
 local ShopConfig = {
 	BuyMultiplier = 4,
-	Categories = { "Materials", "Parts", "Utility" },
+	Categories = { "Materials", "Parts", "Components", "Utility" },
 	Entries = {
 		{ Id = "metal_sheet", Category = "Materials", ItemId = "metal_sheet" },
 		{ Id = "bolt_pack", Category = "Materials", ItemId = "bolt_pack" },
@@ -35,6 +35,13 @@ local ShopConfig = {
 		{ Id = "gear_wheel", Category = "Parts", ItemId = "gear_wheel", RequiredLevel = 3 },
 		{ Id = "engine_part", Category = "Parts", ItemId = "engine_part", RequiredLevel = 3 },
 		{ Id = "circuit_board", Category = "Parts", ItemId = "circuit_board", RequiredLevel = 5 },
+		-- Ready-made components (added 2026-11-30): about twice what their recipe costs from this
+		-- shop, and no crafting wait. Buying saves time, finding and crafting saves money.
+		{ Id = "metal_frame", Category = "Components", ItemId = "metal_frame", Price = 350, RequiredLevel = 2 }, -- recipe from the shop ~170
+		{ Id = "battery_pack", Category = "Components", ItemId = "battery_pack", Price = 450, RequiredLevel = 2 }, -- ~220
+		{ Id = "small_engine", Category = "Components", ItemId = "small_engine", Price = 600, RequiredLevel = 3 }, -- ~270 + 20 min craft
+		{ Id = "electric_motor", Category = "Components", ItemId = "electric_motor", Price = 950, RequiredLevel = 4 }, -- ~460 + 20 min craft
+		{ Id = "control_panel", Category = "Components", ItemId = "control_panel", Price = 1800, RequiredLevel = 6 }, -- ~825 + a monitor from the yard
 		{ Id = "bicycle", Category = "Utility", ItemId = "bicycle", Price = 1200, RequiredLevel = 3 },
 		{ Id = "metal_detector", Category = "Utility", ItemId = "metal_detector", Price = 2500, RequiredLevel = 4 },
 		{ Id = "boombox_radio", Category = "Utility", ItemId = "boombox_radio", Price = 1800, RequiredLevel = 4 },

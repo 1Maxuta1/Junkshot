@@ -2,20 +2,51 @@
 --[[
 	MythicTab: the Wish Furnace (internally "Mythic Crafting": 3 items in, one surprise out, 6 h). Exactly three slots; tap a carried item to fill the next empty
 	slot, tap a slot to empty it. The odds shown come from the same DropTables row the server
-	uses (better inputs -> better odds); the server rolls the real result. Always 6 hours.
+	uses (better inputs -> better odds), or 100% for a fixed combination; the server rolls the
+	real result. 6 hours, shorter with Fast Machine or a speed boost.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local DropTables = require(ReplicatedStorage.Shared.Config.DropTables)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local MachineConfig = require(ReplicatedStorage.Shared.Config.MachineConfig)
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Preview = require(script.Parent.Parent.Preview)
 local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 
 local MythicTab = {}
+
+-- The result of a fixed combination (MachineConfig.MythicCombos), if these inputs are one.
+local function comboFor(inputIds: { string }): string?
+	local sorted = table.clone(inputIds)
+	table.sort(sorted)
+	local key = table.concat(sorted, "|")
+	for _, combo in MachineConfig.MythicCombos do
+		local inputs = table.clone(combo.Inputs)
+		table.sort(inputs)
+		if table.concat(inputs, "|") == key then
+			return combo.Result
+		end
+	end
+	return nil
+end
+
+-- The same time the server will use (MachineService.Mythic).
+local function furnaceTime(view: Widgets.View): number
+	local multiplier = 1
+	if Players.LocalPlayer:GetAttribute("Pass_FastMachine") == true then
+		multiplier *= MonetizationConfig.GamePasses.FastMachine.Multiplier
+	end
+	if view.BoostUntil > Workspace:GetServerTimeNow() then
+		multiplier *= MonetizationConfig.Products.SpeedBoost.Multiplier
+	end
+	return math.floor(MachineConfig.MythicDuration * multiplier + 0.5)
+end
 
 function MythicTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.Tab
 	local slotsRow = Instance.new("Frame")
@@ -197,6 +228,11 @@ function MythicTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.Ta
 					table.insert(lines, string.format('<font color="#%s">%s</font> %.1f%%', Rarities.GetColor(rarity):ToHex(), rarity, chance))
 				end
 			end
+			local combo = comboFor(inputIds)
+			if combo ~= nil then
+				local color = Rarities.GetColor(ItemConfig.GetRarity(combo))
+				lines = { lines[1], string.format('<font color="#%s">%s</font> 100%%', color:ToHex(), ItemConfig.GetDisplayName(combo)) }
+			end
 			odds.Text = table.concat(lines, "  ")
 		else
 			odds.Text = "Fill all three slots. Rarer items give better odds!"
@@ -210,7 +246,7 @@ function MythicTab.Mount(container: Frame, actions: Widgets.Actions): Widgets.Ta
 		startLabel.Text = if busy
 			then "BUSY"
 			elseif full then "TRAY FULL"
-			else `START  {Widgets.FormatTime(MachineConfig.MythicDuration)}`
+			else `START  {Widgets.FormatTime(furnaceTime(view))}`
 	end
 
 	return { Render = render }

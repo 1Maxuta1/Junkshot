@@ -16,6 +16,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CosmeticsConfig = require(ReplicatedStorage.Shared.Config.CosmeticsConfig)
@@ -25,16 +26,21 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local InputController = require(script.Parent.InputController)
 local NotifyController = require(script.Parent.NotifyController)
 local Theme = require(script.Parent.UI.Theme)
+local Locker = require(script.Parent.UI.Locker)
+local ShopArt = require(script.Parent.UI.ShopArt)
+local UpgradeReveal = require(script.Parent.UI.UpgradeReveal)
+local Showcase = require(script.Parent.UI.Showcase)
 local Window = require(script.Parent.EconomyController.Window)
 
 local ShopController = {}
 
 local localPlayer = Players.LocalPlayer
-local TABS = { "FEATURED", "PACKS", "PASSES", "COSMETICS", "KLUNKS", "BOOSTS" }
+local TABS = { "FEATURED", "PACKS", "PASSES", "TRAILS", "KLUNKS", "BOOSTS", "COSMETICS" }
 local PROMPT_TIMEOUT = 60
 
 local promptOpenUntil = 0
 local prices: { [string]: number } = {} -- "pass:<id>" / "product:<id>" -> Robux
+local offSale: { [string]: boolean } = {} -- the same keys, when Roblox says it is not for sale
 
 local function priceText(kind: string, id: number, fallback: number?): string
 	if id == 0 then
@@ -48,6 +54,9 @@ local function priceText(kind: string, id: number, fallback: number?): string
 	task.spawn(function()
 		local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, id,
 			if kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+		if ok and type(info) == "table" then
+			offSale[key] = info.IsForSale == false
+		end
 		if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
 			prices[key] = info.PriceInRobux
 		end
@@ -90,6 +99,67 @@ ShopController.PriceText = priceText
 ShopController.PromptPass = promptPass
 ShopController.PromptProduct = promptProduct
 
+-- The shop's button: a running rainbow, a white rim, a twinkling star and a little hop now
+-- and then, so that it asks to be pressed.
+local function rainbowButton(button: TextButton)
+	button:SetAttribute("Dressed", true) -- ButtonStyleController would put its own gradient on it
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 20
+	gradient.Parent = button
+	local rim = button:FindFirstChildOfClass("UIStroke")
+	if rim ~= nil then
+		rim.Color = Color3.new(1, 1, 1)
+		rim.Thickness = 3
+	end
+	local star = Theme.Label({ Name = "Star", Text = "✦", Size = UDim2.fromOffset(20, 20), Position = UDim2.new(1, -4, 0, 2),
+		AnchorPoint = Vector2.new(0.5, 0.5), Color = Color3.fromRGB(255, 245, 160), MinTextSize = 14, MaxTextSize = 20, Parent = button })
+	Theme.TextStroke(star, Theme.Colors.Ink, 1.5)
+	local scale = Instance.new("UIScale")
+	scale.Parent = button
+	local wait = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		wait += dt
+		if wait < 1 / 30 then
+			return
+		end
+		wait = 0
+		local t = os.clock()
+		local points = {}
+		for index = 0, 6 do
+			local hue = (index / 6 - t * 0.35) % 1
+			-- a white glint runs across with the colors
+			local glint = math.max(0, 1 - math.abs(index / 6 - (t * 0.6 % 2)) * 5)
+			points[index + 1] = ColorSequenceKeypoint.new(index / 6, Color3.fromHSV(hue, 0.78 * (1 - glint), 1))
+		end
+		gradient.Color = ColorSequence.new(points)
+		star.Rotation = t * 90 % 360
+		star.TextTransparency = 0.35 + math.sin(t * 5) * 0.35
+		local beat = t % 3
+		scale.Scale = 1 + (if beat < 0.45 then math.abs(math.sin(beat / 0.45 * math.pi * 2)) * 0.12 else 0)
+	end)
+end
+
+-- The full-screen "thank you" moment of a purchase (the same as for upgrades).
+local function celebrate(key: string)
+	local entry = (MonetizationConfig.GamePasses :: any)[key] or (MonetizationConfig.Products :: any)[key]
+	local model = ShopArt.Model(key)
+	if entry == nil or model == nil then
+		return
+	end
+	local color = ShopArt.Colors(key)
+	UpgradeReveal.Sparks(localPlayer, color)
+	UpgradeReveal.Show({ Model = model, Head = "THANK YOU!", Name = entry.DisplayName, Detail = entry.Description, Color = color, Seconds = 5 })
+end
+
+local function keyOf(list: any, field: string, id: number): string?
+	for key, entry in list do
+		if entry[field] == id then
+			return key
+		end
+	end
+	return nil
+end
+
 local function mount()
 	local screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "JunkshotShop"
@@ -97,37 +167,68 @@ local function mount()
 	screenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	screenGui.DisplayOrder = 8
 
-	local open = Window.HudButton("JunkshotShopButton", "R$ SHOP", Theme.Colors.Success, UDim2.new(0, 66, 0, 38),
+	local justBought: { [string]: number } = {}
+	local open = Window.HudButton("JunkshotShopButton", "R$ SHOP", Color3.new(1, 1, 1), UDim2.new(0, 86, 0, 38),
 		UDim2.new(1, -180, 0, 46))
+	rainbowButton(open)
 	local window = Window.Mount(screenGui, "ShopWindow", "SHOP", TABS)
 
-	local function passCard(list: Instance, order: number, key: string): number
+	local ROBUX = utf8.char(0xE002) -- Roblox's own Robux symbol
+
+	-- The buy button of a pass or product: owned / the price / soon.
+	local function offer(kind: string, entry: any, owned: boolean): any
+		local id = if kind == "pass" then entry.GamePassId else entry.ProductId
+		local available = id ~= 0 and (kind == "pass" or entry.Handler ~= nil)
+		if owned then
+			return { Text = "OWNED", Color = Theme.Colors.InkSoft }
+		end
+		local price = string.gsub(priceText(kind, id, entry.PriceRobux), "R%$%s*", "")
+		local buyable = available and not offSale[`{kind}:{id}`]
+		return {
+			Text = if buyable then `{ROBUX} {price}` else "SOON",
+			Color = if buyable then Color3.fromRGB(30, 196, 96) else Theme.Colors.InkSoft,
+			OnClick = function()
+				if kind == "pass" then
+					promptPass(entry)
+				else
+					promptProduct(entry)
+				end
+			end,
+		}
+	end
+
+	local BADGES: { [string]: string } = { StarterPack = "POPULAR", AuroraPass = "NEW", TrailRainbow = "BEST", Klunks100k = "BEST",
+		SpeedBoost3h = "POPULAR", SpeedBoost12h = "BEST", WalkBoost3h = "POPULAR", WalkBoost12h = "BEST" }
+
+	local function passSpec(key: string): any
 		local pass = (MonetizationConfig.GamePasses :: any)[key]
-		if not MonetizationConfig.AllowedFor(localPlayer, pass) then
-			return order
-		end
-		local owned = localPlayer:GetAttribute(`Pass_{key}`) == true
-		local available = pass.GamePassId ~= 0
-		local head = Window.Row(list, order, pass.DisplayName, pass.Description, nil)
-		head.Frame.BackgroundColor3 = Color3.fromRGB(255, 240, 210)
-		local text = if owned then "OWNED" elseif available then `BUY  {priceText("pass", pass.GamePassId, pass.PriceRobux)}` else `SOON  {priceText("pass", 0, pass.PriceRobux)}`
-		local buy = Window.SmallButton(head.Right, text, if owned then Theme.Colors.InkSoft elseif available then Theme.Colors.Success else Theme.Colors.InkSoft,
-			UDim2.new(0, 170, 0, 42))
-		if not owned then
-			buy.Activated:Connect(function()
-				promptPass(pass)
-			end)
-		end
-		order += 1
+		local lines = {}
 		for _, reward in pass.Rewards or {} do
-			local row = Window.Row(list, order, `   {reward.Text}`, if reward.Kind == "Permanent" then "Permanent - stays forever" else "Cosmetic - looks only, no advantage", nil)
-			row.Frame.Size = UDim2.new(1, -8, 0, 40)
-			local tag = Window.SmallButton(row.Right, string.upper(reward.Kind), if reward.Kind == "Permanent" then Theme.Colors.Accent else Theme.Colors.Ice,
-				UDim2.new(0, 120, 0, 30))
-			tag.AutoButtonColor = false
-			order += 1
+			table.insert(lines, reward.Text)
 		end
-		return order
+		return {
+			Art = key,
+			Title = pass.DisplayName,
+			Subtitle = pass.Description,
+			Lines = lines,
+			Badge = BADGES[key],
+			Shine = pass.Featured or key == "TrailRainbow",
+			Button = offer("pass", pass, localPlayer:GetAttribute(`Pass_{key}`) == true),
+		}
+	end
+
+	-- Passes the player may be offered, cheapest first.
+	local function passKeys(filter: (pass: any) -> boolean): { string }
+		local keys = {}
+		for key, pass in MonetizationConfig.GamePasses do
+			if filter(pass) and MonetizationConfig.AllowedFor(localPlayer, pass) then
+				table.insert(keys, key)
+			end
+		end
+		table.sort(keys, function(a: string, b: string)
+			return (MonetizationConfig.GamePasses :: any)[a].PriceRobux < (MonetizationConfig.GamePasses :: any)[b].PriceRobux
+		end)
+		return keys
 	end
 
 	local function render()
@@ -137,71 +238,55 @@ local function mount()
 		local tab = window.CurrentTab()
 		local list = window.Content(tab)
 		Window.Clear(list)
-		local order = 1
 		if tab == "FEATURED" then
-			for key, pass in MonetizationConfig.GamePasses do
-				if pass.Featured then
-					order = passCard(list, order, key)
+			local order = 0
+			for _, key in { "StarterPack", "AuroraPass", "TrailRainbow" } do
+				if MonetizationConfig.AllowedFor(localPlayer, (MonetizationConfig.GamePasses :: any)[key]) then
+					order += 1
+					Showcase.Banner(list, order, passSpec(key))
 				end
 			end
 		elseif tab == "PACKS" or tab == "PASSES" then
 			local category = if tab == "PACKS" then "StarterPacks" else "GamePasses"
-			for key, pass in MonetizationConfig.GamePasses do
-				if pass.Category == category then
-					order = passCard(list, order, key)
-				end
+			for order, key in passKeys(function(pass)
+				return pass.Category == category
+			end) do
+				Showcase.Banner(list, order, passSpec(key))
+			end
+		elseif tab == "TRAILS" then
+			local grid = Showcase.Grid(list, 1)
+			for order, key in passKeys(function(pass)
+				return pass.Category == "Trails"
+			end) do
+				Showcase.Card(grid, order, passSpec(key))
 			end
 		elseif tab == "COSMETICS" then
-			local ownedText = localPlayer:GetAttribute("CosmeticsOwned")
-			local owned: { [string]: boolean } = {}
-			if type(ownedText) == "string" then
-				for _, id in string.split(ownedText, ",") do
-					owned[id] = true
-				end
-			end
-			for _, category in CosmeticsConfig.Categories do
-				Window.Header(list, order, string.upper(category))
-				order += 1
-				local equipped = localPlayer:GetAttribute(`Equipped_{category}`)
-				for _, cosmetic in CosmeticsConfig.List do
-					if cosmetic.Category == category then
-						local row = Window.Row(list, order, cosmetic.DisplayName, cosmetic.Description, nil)
-						order += 1
-						if owned[cosmetic.Id] then
-							local wearing = equipped == cosmetic.Id
-							local button = Window.SmallButton(row.Right, if wearing then "TAKE OFF" else "EQUIP",
-								if wearing then Theme.Colors.InkSoft else Theme.Colors.Success, UDim2.new(0, 120, 0, 40))
-							button.Activated:Connect(function()
-								Remotes.GetEvent("CosmeticEquip"):FireServer(category, if wearing then "" else cosmetic.Id)
-							end)
-						else
-							local lock = Window.SmallButton(row.Right, cosmetic.Exclusive or "LOCKED", Theme.Colors.InkSoft, UDim2.new(0, 140, 0, 40))
-							lock.AutoButtonColor = false
-						end
-					end
-				end
-			end
+			Locker.Render(list, false)
 		elseif tab == "BOOSTS" or tab == "KLUNKS" then
 			local products = {}
 			for _, product in MonetizationConfig.Products do
-				if product.Category == (if tab == "KLUNKS" then "Currency" else "Boosts")
+				if product.Category == (if tab == "KLUNKS" then "Currency" else "Boosts") and product.Handler ~= nil
 					and MonetizationConfig.AllowedFor(localPlayer, product)
 				then
 					table.insert(products, product)
 				end
 			end
 			table.sort(products, function(a: any, b: any)
+				if a.Handler ~= b.Handler then
+					return a.Handler == "SpeedBoost"
+				end
 				return (a.PriceRobux or 0) < (b.PriceRobux or 0)
 			end)
-			for _, product in products :: any do
-				local available = product.ProductId ~= 0 and product.Handler ~= nil
-				local row = Window.Row(list, order, product.DisplayName, product.Description, nil)
-				order += 1
-				local button = Window.SmallButton(row.Right, if available then `BUY  {priceText("product", product.ProductId, product.PriceRobux)}` elseif product.PriceRobux ~= nil then `SOON  R$ {product.PriceRobux}` else "COMING SOON",
-					if available then Theme.Colors.Success else Theme.Colors.InkSoft, UDim2.new(0, 160, 0, 40))
-				button.Activated:Connect(function()
-					promptProduct(product)
-				end)
+			local grid = Showcase.Grid(list, 1)
+			for order, product in products :: any do
+				Showcase.Card(grid, order, {
+					Art = product.Key,
+					Title = product.DisplayName,
+					Subtitle = product.Description,
+					Badge = BADGES[product.Key],
+					Shine = product.Key == "Klunks100k" or product.Key == "SpeedBoost12h" or product.Key == "WalkBoost12h",
+					Button = offer("product", product, false),
+				})
 			end
 		end
 	end
@@ -221,18 +306,41 @@ local function mount()
 		if string.sub(name, 1, 5) == "Pass_" or name == "PaidRandomAllowed" or name == "CosmeticsOwned" or string.sub(name, 1, 9) == "Equipped_" then
 			render()
 			if string.sub(name, 1, 5) == "Pass_" and localPlayer:GetAttribute(name) == true then
-				NotifyController.Show("Thank you! Your purchase is ready.", "Success")
+				-- Only right after a purchase here, not when the pass is confirmed on joining.
+				local key = string.sub(name, 6)
+				if justBought[key] ~= nil and os.clock() - justBought[key] < 60 then
+					justBought[key] = nil
+					celebrate(key)
+				end
 			end
 		end
 	end)
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
 		if player == localPlayer then
 			promptOpenUntil = 0 -- the prompt closed (the server re-checks ownership itself)
+			local key = keyOf(MonetizationConfig.GamePasses, "GamePassId", passId)
+			if purchased and key ~= nil then
+				if localPlayer:GetAttribute(`Pass_{key}`) == true then
+					celebrate(key)
+				else
+					justBought[key] = os.clock() -- shown when the server confirms it
+				end
+			end
 		end
 	end)
-	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number)
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, purchased: boolean)
 		if userId == localPlayer.UserId then
 			promptOpenUntil = 0
+			local key = keyOf(MonetizationConfig.Products, "ProductId", productId)
+			if purchased and key ~= nil then
+				celebrate(key)
+			end
+		end
+	end)
+	-- Studio: DebugBridge "PreviewPurchase" shows the moment without buying anything.
+	Remotes.GetEvent("PurchaseFx").OnClientEvent:Connect(function(key: any)
+		if type(key) == "string" then
+			celebrate(key)
 		end
 	end)
 

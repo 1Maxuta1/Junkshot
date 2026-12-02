@@ -411,15 +411,101 @@ local function dragonCall(userId: any)
 	local folder = Instance.new("Folder")
 	folder.Name = "Dragon"
 	folder.Parent = effectsFolder()
-	local function limb(size: Vector3, color: Color3): Part
-		local p = glowPart(size, color, Enum.PartType.Block)
-		p.Material = Enum.Material.SmoothPlastic
+	local rgb, V = Color3.fromRGB, Vector3.new
+	local BALL, BLOCK = Enum.PartType.Ball, Enum.PartType.Block
+	local SMOOTH, ICE, NEON = Enum.Material.SmoothPlastic, Enum.Material.Ice, Enum.Material.Neon
+	local ice, light, belly = rgb(110, 210, 255), rgb(170, 238, 255), rgb(226, 248, 255)
+	local crystal, horn, dark = rgb(160, 120, 255), rgb(236, 248, 255), rgb(24, 30, 60)
+	local wingSkin, wingBone = rgb(255, 130, 200), rgb(200, 236, 255)
+
+	local function limb(shape: Enum.PartType, size: Vector3, color: Color3, material: Enum.Material?, transparency: number?): Part
+		local p = glowPart(size, color, shape)
+		p.Material = material or SMOOTH
+		p.Transparency = transparency or 0
 		p.Parent = folder
 		return p
 	end
-	local ice, light, wing = Color3.fromRGB(110, 210, 255), Color3.fromRGB(170, 238, 255), Color3.fromRGB(255, 110, 190)
-	local body, head, snout = limb(Vector3.new(1, 0.9, 2), ice), limb(Vector3.new(0.9, 0.8, 0.9), light), limb(Vector3.new(0.5, 0.4, 0.5), light)
-	local tail, left, right = limb(Vector3.new(0.35, 0.35, 1.6), ice), limb(Vector3.new(2, 0.1, 1.1), wing), limb(Vector3.new(2, 0.1, 1.1), wing)
+	-- pieces that keep their place on the body: { part, offset from the body }
+	local rigid: { { Part: Part, Offset: CFrame } } = {}
+	local function fixed(shape: Enum.PartType, size: Vector3, color: Color3, offset: CFrame, material: Enum.Material?): Part
+		local p = limb(shape, size, color, material)
+		table.insert(rigid, { Part = p, Offset = offset })
+		return p
+	end
+
+	-- body: chest, belly, hips and belly plates
+	local body = fixed(BALL, V(1.3, 1.15, 1.5), ice, CFrame.new())
+	fixed(BALL, V(1.0, 0.85, 1.35), belly, CFrame.new(0, -0.25, 0.05))
+	fixed(BALL, V(1.05, 0.95, 1.15), ice, CFrame.new(0, 0.02, 0.95))
+	for i = 0, 3 do
+		fixed(BLOCK, V(0.6 - i * 0.06, 0.06, 0.24), belly, CFrame.new(0, -0.66 + i * 0.03, -0.4 + i * 0.38))
+	end
+	-- neck and head: snout, brow plate, glowing eyes with pupils, nostrils, fangs, two pairs of horns
+	fixed(BALL, V(0.75, 0.75, 0.85), ice, CFrame.new(0, 0.42, -0.82) * CFrame.Angles(math.rad(30), 0, 0))
+	fixed(BALL, V(0.62, 0.62, 0.75), ice, CFrame.new(0, 0.78, -1.22))
+	local headAt = CFrame.new(0, 1.0, -1.68)
+	fixed(BLOCK, V(0.82, 0.62, 0.85), light, headAt)
+	fixed(BLOCK, V(0.56, 0.36, 0.62), light, headAt * CFrame.new(0, -0.1, -0.65))
+	fixed(BLOCK, V(0.6, 0.1, 0.5), crystal, headAt * CFrame.new(0, 0.33, -0.12), ICE)
+	for _, s in { -1, 1 } do
+		fixed(BALL, V(0.24, 0.24, 0.24), rgb(210, 250, 255), headAt * CFrame.new(s * 0.34, 0.12, -0.28), NEON)
+		fixed(BALL, V(0.1, 0.16, 0.1), dark, headAt * CFrame.new(s * 0.45, 0.12, -0.3))
+		fixed(BLOCK, V(0.07, 0.06, 0.04), dark, headAt * CFrame.new(s * 0.13, -0.04, -0.97))
+		fixed(BLOCK, V(0.05, 0.14, 0.05), horn, headAt * CFrame.new(s * 0.18, -0.33, -0.82))
+		fixed(BLOCK, V(0.12, 0.12, 0.75), horn, headAt * CFrame.new(s * 0.24, 0.42, 0.38) * CFrame.Angles(math.rad(28), s * math.rad(-14), 0), ICE)
+		fixed(BLOCK, V(0.08, 0.08, 0.42), horn, headAt * CFrame.new(s * 0.43, 0.18, 0.32) * CFrame.Angles(math.rad(12), s * math.rad(-38), 0), ICE)
+		-- legs tucked in for flying: thigh, foot and three claws each
+		for _, z in { -0.3, 0.95 } do
+			fixed(BALL, V(0.4, 0.52, 0.45), ice, CFrame.new(s * 0.5, -0.36, z))
+			fixed(BLOCK, V(0.26, 0.16, 0.36), light, CFrame.new(s * 0.52, -0.68, z - 0.08))
+			for c = -1, 1 do
+				fixed(BLOCK, V(0.05, 0.05, 0.14), horn, CFrame.new(s * 0.52 + c * 0.08, -0.7, z - 0.3) * CFrame.Angles(math.rad(-25), 0, 0))
+			end
+		end
+	end
+	-- crystal spines along the neck and back
+	for _, spine in { { 1.12, -1.25, 0.3 }, { 0.84, -0.88, 0.32 }, { 0.62, -0.42, 0.36 }, { 0.6, 0, 0.38 }, { 0.56, 0.45, 0.34 }, { 0.5, 0.9, 0.3 }, { 0.42, 1.3, 0.24 } } do
+		fixed(BLOCK, V(0.06, spine[3], spine[3]), crystal, CFrame.new(0, spine[1], spine[2]) * CFrame.Angles(math.rad(45), 0, 0), ICE)
+	end
+	local jaw = limb(BLOCK, V(0.5, 0.12, 0.6), light)
+
+	-- tail: six shrinking segments that swing in a wave, spikes on top, a crystal spade at the end
+	local tail: { { Part: Part, Length: number, Spike: Part? } } = {}
+	for i = 1, 6 do
+		local d = 0.56 - i * 0.06
+		local segment = limb(BALL, V(d, d, 0.62), ice)
+		local spike = if i <= 4 then limb(BLOCK, V(0.05, d * 0.55, d * 0.55), crystal, ICE) else nil
+		table.insert(tail, { Part = segment, Length = 0.42, Spike = spike })
+	end
+	local spade = limb(BLOCK, V(0.42, 0.06, 0.42), crystal, ICE)
+
+	-- wings: arm and forearm bones, two skin panels, two finger bones and a thumb claw each
+	type Wing = { Side: number, Arm: Part, Forearm: Part, Inner: Part, Outer: Part, Fingers: { Part }, Thumb: Part }
+	local wings: { Wing } = {}
+	for _, s in { -1, 1 } do
+		table.insert(wings, {
+			Side = s,
+			Arm = limb(BLOCK, V(1.4, 0.14, 0.14), wingBone),
+			Forearm = limb(BLOCK, V(1.3, 0.11, 0.11), wingBone),
+			Inner = limb(BLOCK, V(1.4, 0.04, 1.1), wingSkin, SMOOTH, 0.2),
+			Outer = limb(BLOCK, V(1.2, 0.04, 0.95), wingSkin, SMOOTH, 0.2),
+			Fingers = { limb(BLOCK, V(0.07, 0.07, 1.05), wingBone), limb(BLOCK, V(0.06, 0.06, 0.8), wingBone) },
+			Thumb = limb(BLOCK, V(0.07, 0.07, 0.26), horn, ICE),
+		})
+	end
+
+	-- frosty breath from the mouth
+	local breath = Instance.new("ParticleEmitter")
+	breath.Texture = SPARKLE
+	breath.Color = ColorSequence.new(Color3.new(1, 1, 1), light)
+	breath.LightEmission = 0.8
+	breath.Size = NumberSequence.new(0.35, 0)
+	breath.Lifetime = NumberRange.new(0.4, 0.8)
+	breath.Speed = NumberRange.new(2, 4)
+	breath.SpreadAngle = Vector2.new(20, 20)
+	breath.EmissionDirection = Enum.NormalId.Front
+	breath.Rate = 0
+	breath.Parent = jaw
 	addTrail(body, light, ice, 0.8, 1)
 	sparkleBurst(first.Position, light, 40)
 	local family, pitch = ItemSounds.ForEvent("Dragon")
@@ -441,13 +527,42 @@ local function dragonCall(userId: any)
 		local grow = math.min(t, 1) * math.min(DRAGON_SECONDS - t, 1)
 		local offset = Vector3.new(math.cos(angle) * 6 * grow, 3 + math.sin(t * 1.7) * 1.2, math.sin(angle) * 6 * grow)
 		local cf = CFrame.lookAlong(root.Position + offset, Vector3.new(-math.sin(angle), math.cos(t * 1.7) * 0.2, math.cos(angle))) * CFrame.Angles(0, 0, 0.3)
-		local flap = math.sin(t * 11) * 0.7
-		body.CFrame = cf
-		head.CFrame = cf * CFrame.new(0, 0.45, -1.3)
-		snout.CFrame = cf * CFrame.new(0, 0.3, -1.95)
-		tail.CFrame = cf * CFrame.new(0, 0.1, 1.7) * CFrame.Angles(0, math.sin(t * 6) * 0.35, 0)
-		left.CFrame = cf * CFrame.new(-0.45, 0.35, 0) * CFrame.Angles(0, 0, -flap) * CFrame.new(-1, 0, 0)
-		right.CFrame = cf * CFrame.new(0.45, 0.35, 0) * CFrame.Angles(0, 0, flap) * CFrame.new(1, 0, 0)
+		-- the body rises a little on every wing beat
+		cf = cf * CFrame.new(0, math.sin(t * 9 + 1.2) * 0.12, 0)
+		for _, piece in rigid do
+			piece.Part.CFrame = cf * piece.Offset
+		end
+		-- the jaw opens now and then and breathes frost
+		local open = math.max(0, math.sin(t * 1.3)) * 0.4
+		jaw.CFrame = cf * headAt * CFrame.new(0, -0.3, -0.2) * CFrame.Angles(-open, 0, 0) * CFrame.new(0, -0.03, -0.38)
+		breath.Rate = if open > 0.25 then 30 else 0
+		-- tail: each segment turns a little further than the one before it
+		local at = cf * CFrame.new(0, 0.05, 1.38)
+		for index, segment in tail do
+			at = at * CFrame.Angles(0.04, math.sin(t * 5 - index * 0.8) * 0.2, 0)
+			local center = at * CFrame.new(0, 0, segment.Length / 2)
+			segment.Part.CFrame = center
+			if segment.Spike ~= nil then
+				segment.Spike.CFrame = center * CFrame.new(0, segment.Part.Size.Y * 0.42, 0) * CFrame.Angles(math.rad(45), 0, 0)
+			end
+			at = at * CFrame.new(0, 0, segment.Length)
+		end
+		spade.CFrame = at * CFrame.new(0, 0, 0.2) * CFrame.Angles(0, math.rad(45), 0)
+		-- wings: the shoulder beats, the forearm follows a moment later
+		local beat = math.sin(t * 9) * 0.65
+		local follow = math.sin(t * 9 - 0.7) * 0.5
+		for _, w in wings do
+			local s = w.Side
+			local shoulder = cf * CFrame.new(s * 0.5, 0.42, -0.3) * CFrame.Angles(0, 0, s * beat)
+			w.Arm.CFrame = shoulder * CFrame.new(s * 0.7, 0, 0)
+			w.Inner.CFrame = shoulder * CFrame.new(s * 0.7, -0.02, 0.58)
+			local elbow = shoulder * CFrame.new(s * 1.4, 0, 0) * CFrame.Angles(0, -s * 0.3, s * (follow - beat) * 0.6)
+			w.Forearm.CFrame = elbow * CFrame.new(s * 0.65, 0, 0)
+			w.Outer.CFrame = elbow * CFrame.new(s * 0.62, -0.02, 0.5)
+			w.Fingers[1].CFrame = elbow * CFrame.new(s * 0.55, 0, 0.5) * CFrame.Angles(0, s * 0.35, 0)
+			w.Fingers[2].CFrame = elbow * CFrame.new(s * 1.1, 0, 0.36) * CFrame.Angles(0, s * 0.7, 0)
+			w.Thumb.CFrame = elbow * CFrame.new(0, 0.08, -0.12) * CFrame.Angles(0, s * 0.4, 0)
+		end
 	end)
 end
 
@@ -456,7 +571,14 @@ local function magnetPulse(userId: any)
 	if root == nil then
 		return
 	end
-	AudioController.PlayAt(AudioConfig.Abilities.StarChime, root, false, 60)
+	local hum, humPitch = ItemSounds.ForEvent("MagnetPull")
+	AudioController.PlayItem(hum, humPitch, root, 1, 60)
+	task.delay(0.45, function()
+		local clank, clankPitch = ItemSounds.ForEvent("MagnetClank")
+		if root.Parent ~= nil then
+			AudioController.PlayItem(clank, clankPitch * (0.9 + math.random() * 0.2), root, 0.8, 60)
+		end
+	end)
 	local ring = glowPart(Vector3.new(0.3, 56, 56), Color3.fromRGB(255, 90, 80), Enum.PartType.Cylinder)
 	ring.Transparency = 0.7
 	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))

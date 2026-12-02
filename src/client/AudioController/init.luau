@@ -37,7 +37,7 @@ local DUCK_VOLUME = 0.12 -- share of the music volume left next to it
 
 local duck = 1
 
-local settings = { Music = AudioConfig.Defaults.Music, Sfx = AudioConfig.Defaults.Sfx, Muted = AudioConfig.Defaults.Muted, Graphics = AudioConfig.Defaults.Graphics }
+local settings = { Music = AudioConfig.Defaults.Music, Sfx = AudioConfig.Defaults.Sfx, Muted = AudioConfig.Defaults.Muted, Graphics = AudioConfig.Defaults.Graphics, Knockdown = AudioConfig.Defaults.Knockdown }
 local music: { Sound } = {}
 local current = 1
 local order: { number } = {}
@@ -315,7 +315,7 @@ local function scheduleSave()
 	local token = saveToken
 	task.delay(SAVE_DELAY, function()
 		if token == saveToken then
-			Remotes.GetEvent("SaveSettings"):FireServer({ Music = settings.Music, Sfx = settings.Sfx, Muted = settings.Muted, Graphics = settings.Graphics })
+			Remotes.GetEvent("SaveSettings"):FireServer({ Music = settings.Music, Sfx = settings.Sfx, Muted = settings.Muted, Graphics = settings.Graphics, Knockdown = settings.Knockdown })
 		end
 	end)
 end
@@ -338,6 +338,9 @@ local function readSaved()
 		end
 		if type(decoded.Graphics) == "string" then
 			settings.Graphics = decoded.Graphics
+		end
+		if type(decoded.Knockdown) == "boolean" then
+			settings.Knockdown = decoded.Knockdown
 		end
 		AudioController.GraphicsChanged:Fire()
 		applyVolumes()
@@ -397,7 +400,19 @@ local function mountSettings()
 			applyVolumes()
 			scheduleSave()
 		end)
-		local tracks = Window.Row(list, 5, "Music", "Winter tracks by APM Music (Roblox Creator Store)", nil)
+		-- Both ways: off = your throws knock nobody down and nobody's throws knock you down.
+		local knockRow = Window.Row(list, 5, "Knockdown by thrown items",
+			if settings.Knockdown then "You can knock others down, they can knock you" else "Nobody knocks you down, you knock nobody", nil)
+		local knock = Window.SmallButton(knockRow.Right, if settings.Knockdown then "ON" else "OFF",
+			if settings.Knockdown then Theme.Colors.Success else Theme.Colors.InkSoft, UDim2.new(0, 110, 0, 40))
+		knock.Activated:Connect(function()
+			settings.Knockdown = not settings.Knockdown
+			if onSettingsChanged ~= nil then
+				onSettingsChanged()
+			end
+			scheduleSave()
+		end)
+		local tracks = Window.Row(list, 6, "Music", "Winter tracks by APM Music (Roblox Creator Store)", nil)
 		tracks.Title.TextColor3 = Theme.Colors.InkSoft
 	end
 	onSettingsChanged = render

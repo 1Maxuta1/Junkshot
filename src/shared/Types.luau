@@ -13,6 +13,10 @@ export type ItemDefinition = {
 	Rarity: RarityId,
 	Category: string, -- "Junk" | "Material" | "Collectible" | "Component" | "Crafted"
 	Description: string?,
+	Shine: Color3?, -- tiny glints that keep twinkling on the item (on the ground and in the hands)
+	-- The item looks like a small copy of a world-size model (Util/DeployModels name), its longest
+	-- side Length studs. Parts stay as the fallback (and for config checks).
+	Mini: { Model: string, Length: number }?,
 	-- How the item looks (built by JunkFactory.Build). Required for every non-debug item.
 	Parts: { JunkPartSpec }?,
 	NaturalSpawn: boolean?, -- may appear in the yard
@@ -166,6 +170,7 @@ export type JunkPartSpec = {
 	Offset: Vector3, -- position relative to the item's origin
 	Rotation: Vector3, -- degrees (X, Y, Z) relative to the item's origin
 	Transparency: number?, -- default 0 (deployed copies show Glass at 0.4 when unset)
+	Reflectance: number?, -- default 0; polished metal (the Golden Wrench) mirrors the sky
 }
 
 -- One recipe of the machine's Crafting mode (Config/Recipes).

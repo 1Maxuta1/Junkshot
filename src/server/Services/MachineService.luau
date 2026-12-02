@@ -468,7 +468,28 @@ end
 
 local applyStoredSkip: (machine: Machine) -> ()
 
+-- Fast Machine also speeds up what was already running when it was bought (once per job, the
+-- Wish Furnace too).
+local function hurry(machine: Machine)
+	local cut = 1 - MonetizationConfig.GamePasses.FastMachine.Multiplier
+	local changed = false
+	for _, job in allJobs(machine.Data) do
+		if job.Fast ~= true then
+			job.Fast = true
+			job.Accelerated += remaining(job) * cut
+			changed = true
+		end
+	end
+	if changed then
+		arrange(machine.Data)
+		settle(machine)
+		schedule(machine)
+		publish(machine)
+	end
+end
+
 local function startJob(machine: Machine, job: MachineJob)
+	(job :: any).Fast = permanentSpeed[machine.Player] == true -- already in its duration
 	local list = allJobs(machine.Data)
 	table.insert(list, job)
 	machine.Data.Job = table.remove(list, 1)
@@ -590,11 +611,19 @@ function MachineService.Mythic(player: Player, uidA: any, uidB: any, uidC: any):
 		end
 	end
 	local resultId = CraftingService.RollMythic(inputIds)
+	-- Fast Machine and the speed boost apply; the Processing Speed upgrade does not.
+	local multiplier = 1
+	if permanentSpeed[player] then
+		multiplier *= MonetizationConfig.GamePasses.FastMachine.Multiplier
+	end
+	if machine.Data.BoostUntil > now() then
+		multiplier *= MonetizationConfig.Products.SpeedBoost.Multiplier
+	end
 	startJob(machine, {
 		Kind = "Mythic",
 		Label = "Wish Furnace", -- player-facing name of Mythic Crafting
 		StartedAt = now(),
-		Duration = MachineConfig.MythicDuration, -- always exactly six hours
+		Duration = math.floor(MachineConfig.MythicDuration * multiplier + 0.5),
 		Accelerated = 0,
 		Inputs = inputs,
 		Result = { Uid = JunkService.NewUid(), Id = resultId },
@@ -815,6 +844,10 @@ end
 
 function MachineService.SetPermanentSpeed(player: Player, enabled: boolean)
 	permanentSpeed[player] = if enabled then true else nil
+	local machine = machines[player]
+	if enabled and machine ~= nil then
+		hurry(machine)
+	end
 end
 
 function MachineService.GetModel(player: Player): Model?
@@ -927,6 +960,9 @@ function MachineService.Load(player: Player)
 	machines[player] = machine
 	buildModel(machine, plot)
 	settle(machine) -- finished while the owner was away
+	if permanentSpeed[player] then
+		hurry(machine)
+	end
 	schedule(machine)
 	spawnOutputs(machine)
 	publish(machine)
